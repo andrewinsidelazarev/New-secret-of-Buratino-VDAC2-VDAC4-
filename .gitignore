@@ -1,0 +1,33 @@
+# Only what the build needs goes into git, and the finished game itself.
+
+# The local trash: files moved out of the project, with their paths kept
+/.to-delete/
+
+# The original game archives the assets were taken from
+/BuratinoNewSecret_1.0.1_Setup32_R7.exe
+/BuratinoNewSecret_1.0.2_Android_R8.zip
+
+# The build's own files: everything in Build is made again by tools/build.py.
+# Kept: the game and its readme.
+/Build/*
+!/Build/Buratino.spg
+!/Build/readme.txt
+
+# The Android reference captures: only the optional comparison
+# (tools/build.py --android) reads them
+/assets/reference/
+
+# No video files anywhere
+*.mkv
+*.mp4
+*.avi
+*.mov
+*.webm
+
+# Python: the libraries the tools import, and the bytecode cache
+/.deps/
+__pycache__/
+
+# The game with the Unreal-NG emulator, for showing it on a PC
+/Buratino_UnrealNG/
+/Buratino_UnrealNG.zip

@@ -1,0 +1,149 @@
+﻿НОВАЯ ТАЙНА БУРАТИНО
+Порт для ZX Evolution с конфигурацией TS-Conf и видеокартой на FT812
+(VDAC2 или VDAC4 в режиме Slot 1). Файл игры: Buratino.spg
+
+Игра запускается из Wild Commander или любого загрузчика SPG.
+Внешние файлы ей не нужны.
+
+
+КЛАВИАТУРА
+Работают и клавиатура PS/2, и клавиатура Спектрума.
+
+  Вверх ................ стрелка вверх, Q, 7, цифра 8 на цифровом блоке
+  Вниз ................. стрелка вниз,  A, 6, цифра 2 на цифровом блоке
+  Влево ................ стрелка влево, O, 5, цифра 4 на цифровом блоке
+  Вправо ............... стрелка вправо, P, 8, цифра 6 на цифровом блоке
+
+  Действие, начать,      Пробел, Enter, 0
+  следующая страница
+
+  Быстрый ход            Alt или левый Shift на PS/2;
+  (держать)              Symbol Shift или один Caps Shift на Спектруме
+                         (Caps Shift вместе с цифрами 5-8 даёт стрелки,
+                         а не быстрый ход)
+
+  Инвентарь, назад,      I или Esc
+  пропуск текста,
+  авторы на заставке
+
+  Сохранить ............ S
+  Загрузить ............ L   (сохранение живёт в памяти до перезапуска)
+
+  Музыка ............... M   выключить и включить; эффекты продолжают
+                             звучать, музыка включается с начала трека
+
+  Замер ................ D   включить и выключить строку замера времени
+                             в левом верхнем углу
+
+
+ДЖОЙСТИК KEMPSTON (порт #1F)
+
+  Направления .......... ходьба, лестницы, выбор в меню
+  Огонь (бит 4) ........ действие, начать, следующая страница
+  Кнопка 2 (бит 5) ..... быстрый ход, пока нажата
+  Кнопка 3 (бит 6) ..... инвентарь, назад, пропуск текста,
+                         авторы на заставке
+  Start (бит 7) ........ начать игру на заставке
+
+Курсорный джойстик (Protek, AGF) тоже работает: это клавиши 5, 6, 7, 8
+и 0. Джойстик Sinclair не поддерживается.
+
+
+КАК ИГРАТЬ
+
+Заставка. Через две секунды появляется выбор языка, по умолчанию
+русский. Влево и вправо сразу меняют язык (русский или английский),
+огонь запускает вступление. I, Esc или кнопка 3 открывают страницы
+авторов; огонь листает их и возвращает на заставку.
+
+Вступление. Пять страниц, огонь листает. В конце выберите «Игра»
+кнопкой вниз и нажмите огонь. Чтобы сразу перейти к театру, нажмите
+I, Esc или кнопку 3.
+
+Игра. В начале герой стоит в половине клетки слева от двери: сделайте
+короткий шаг вправо и нажмите вверх, чтобы войти. Обычный шаг - 4 клетки
+в секунду, быстрый ход вдвое быстрее. Рядом с предметом или человеком
+огонь выполняет действие. Если поблизости действия нет, огонь открывает
+выбор предмета с вариантом «Ничего»; направления показывают вещи.
+
+Инвентарь. Влево и вправо выбирают предмет, огонь или кнопка 3
+возвращают в игру.
+
+Финал. После победы огонь или кнопка 3 возвращают на заставку.
+
+
+ЗВУК
+Звуковые карты игра находит сама при запуске.
+
+  Что найдено                          Музыка      Эффекты
+  ZX-MultiSound или TurboSound FM      FM          General Sound
+  вместе с General Sound
+  General Sound без YM2203             два AY      General Sound
+  TurboSound FM без General Sound      FM          SSG-часть YM2203
+  ничего из этого                      два AY      канал C второго AY
+
+Клавиша D показывает в конце первой строки замера четыре буквы: на чём
+играет музыка (FM или AY) и на чём эффекты (GS или AY), например FMGS.
+
+
+СТРОКА ЗАМЕРА (клавиша D)
+Раз в 59 обновлений экрана: UPS - сколько проходов главного цикла
+успело пройти (при полной скорости 59), UPD - опрос и логика, SND - звук,
+REN - сборка изображения, DL - его передача, ALL - весь проход; время
+в миллисекундах, на одно обновление экрана приходится 16,9 мс.
+
+
+------------------------------------------------------------------------
+
+BURATINO: NEW SECRET
+A port for the ZX Evolution with the TS-Conf configuration and an FT812
+video card (VDAC2, or VDAC4 in Slot 1 mode). Game file: Buratino.spg
+
+Start it from Wild Commander or any SPG loader. No other files needed.
+
+
+KEYBOARD (PS/2 and the Spectrum keyboard)
+
+  Up ................... arrow up,    Q, 7, keypad 8
+  Down ................. arrow down,  A, 6, keypad 2
+  Left ................. arrow left,  O, 5, keypad 4
+  Right ................ arrow right, P, 8, keypad 6
+  Action, start,         Space, Enter, 0
+  next page
+  Run (hold) ........... Alt or left Shift on PS/2; Symbol Shift, or
+                         Caps Shift alone, on the Spectrum keyboard
+  Inventory, back,       I or Esc
+  skip text, credits
+  Save / Load .......... S / L (kept in memory until the next start)
+  Music ................ M, off and on; the effects keep playing
+  Timing line .......... D
+
+
+KEMPSTON JOYSTICK (port #1F)
+
+  Directions ........... walk, stairs, menus
+  Fire (bit 4) ......... action, start, next page
+  Button 2 (bit 5) ..... run while held
+  Button 3 (bit 6) ..... inventory, back, skip text, credits
+  Start (bit 7) ........ start the game on the title screen
+
+A cursor joystick (Protek, AGF: keys 5, 6, 7, 8 and 0) works too.
+Sinclair joysticks are not supported.
+
+
+HOW TO PLAY
+
+Title: after two seconds a language choice appears (Russian by
+default); left and right switch it, fire starts the prologue. I, Esc or
+button 3 show the credits. Prologue: five pages, fire turns them; at the
+end choose "Game" with down and press fire, or press I, Esc or button 3
+to go straight to the theatre. In the game the hero starts half a tile
+left of the door: step right and press up to go in. Fire acts on what is
+near; with nothing near it opens the item choice ("None"). In the
+inventory left and right choose an item, fire or button 3 return.
+
+
+SOUND
+The game finds the sound cards by itself: FM music on a ZX-MultiSound or
+TurboSound FM, two AY otherwise; effects on General Sound if there is
+one. Key D shows what it found, e.g. FMGS (music FM, effects GS).
