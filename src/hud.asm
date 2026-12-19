@@ -1,66 +1,127 @@
-; Timing overlay, off by default, switched with key D. Times every
-; part of the main loop with the FT812 clock (REG_CLOCK, 60 MHz) and shows,
-; once per 59 refreshes, the number of loop passes and the longest time of
-; each part in tenths of a millisecond. One refresh lasts 16.9 ms.
-;   UPS  loop passes per 59 refreshes (59 = every refresh)
-;   UPD  scan + update   SND sound   REN render   DL display list upload
-;   ALL  from the end of the DLSWAP wait to the DLSWAP write
-;   FMGS / AYGS / AYAY  the music on YM2203 or on AY, the effects in
-;        General Sound or on AY
-HudCols equ 22
+; =============================================================================
+; hud.asm — оверлей замера времени (клавиша D) и надпись звуковой схемы на
+; заставке.
+;
+; Подключается из main.asm. Главный цикл вызывает отсюда:
+;   hudStamp   — между частями прохода: запомнить время (отметки T0..T3);
+;   schemeDraw — после render: на заставке дописать в список отображения
+;                название найденной звуковой схемы (TSFM / TS / AY, +GS);
+;   hudDraw    — после schemeDraw: дописать оверлей замера, если он включён;
+;   hudAccount — после записи REG_DLSWAP: отметка T4, учёт максимумов, раз в
+;                59 обновлений — перевод чисел в текст, клавиша D.
+; Клавишу D ловит input.asm (бит 2 в extraPressed). Четыре буквы звуковой
+; схемы в hudSound и данные надписи (schemeName, schemeX, gsOn) готовит
+; soundInit в sound.asm. Буквы рисуются через vertex из render.asm, а
+; координаты передаются в его переменных drawX и drawY.
+;
+; Оверлей замера времени, по умолчанию выключен, включается и выключается
+; клавишей D. Он замеряет каждую часть главного цикла по часам FT812
+; (регистр REG_CLOCK, 60 МГц) и раз в 59 обновлений экрана показывает число
+; проходов цикла и самое долгое время каждой части с точностью до десятой
+; доли миллисекунды. Одно обновление экрана длится 16,9 мс.
+;   UPS  проходов цикла за 59 обновлений (59 = проход на каждом обновлении)
+;   UPD  scan + update   SND sound   REN render   DL передача списка отображения
+;        (DL считается от отметки T3 после render, поэтому в него входят и
+;        schemeDraw, hudDraw)
+;   ALL  от конца ожидания DLSWAP до записи DLSWAP
+;   FMGS / AYGS / AYAY  музыка на YM2203 или на AY, эффекты в General Sound
+;        или на AY; A1 = один AY, без TurboSound (A1A1, A1GS)
+;
+; КАК ЗАДАЮТСЯ БУКВЫ ДЛЯ FT812
+; Шрифт — растровая картинка в памяти FT812, разбитая на клетки (cells)
+; 8×8 точек. Один знак на экране — это две 32-битные команды:
+;   CELL n     — байты n,0,0,6, то есть слово #060000nn: взять клетку n;
+;   VERTEX2F   — нарисовать её в точке x,y (см. vertex в render.asm).
+; Куски команд FontDL и RomFontDL (их создаёт сборка, Build/video.inc)
+; задают картинку шрифта: BITMAP_SOURCE (адрес в RAM_G), BITMAP_LAYOUT
+; (формат PALETTED4444, клетка 8×8), BITMAP_SIZE 32×32 и BITMAP_TRANSFORM
+; A = E = 64 (масштаб 256/64 = 4: клетка 8×8 рисуется квадратом 32×32 точки).
+; Цвет COLOR_RGB умножается на цвет точек шрифта, поэтому белые буквы
+; шрифта выходят тем цветом, который задан последним COLOR_RGB.
+; =============================================================================
+HudCols equ 22                      ; знаков в строке оверлея
 
-; HL = 3-byte slot <- low 24 bits of REG_CLOCK. Keeps DE (the end of the
-; display list after render).
+; -----------------------------------------------------------------------------
+; hudStamp — HL = 3-байтовая ячейка <- младшие 24 бита REG_CLOCK. Сохраняет DE
+; (конец списка отображения после render).
+; Вызывают: главный цикл (hudT0..hudT3) и hudAccount (hudT4).
+; Вход: HL = адрес ячейки отметки. Выход: ячейка заполнена, если замер включён.
+; Портит: A, BC, HL.
+; Если замер выключен (hudOn = 0), сразу выходит: выключенный замер почти не
+; отнимает времени. REG_CLOCK считает такты 60 МГц; 24 бита переполняются
+; раз в 0,28 с, а проход цикла намного короче, поэтому младших 24 бит хватает.
+; -----------------------------------------------------------------------------
 hudStamp:
     ld a,(hudOn)
-    or a
-    ret z
+    or a                    ; or a: A не меняется, но Z = 1, если A = 0
+    ret z                   ; замер выключен
     push de
     push hl
-    FT_RD_REG32 FT_REG_CLOCK
+    FT_RD_REG32 FT_REG_CLOCK    ; BCDE = REG_CLOCK: E — младший байт, B — старший
     pop hl
     ld (hl),e
     inc hl
     ld (hl),d
     inc hl
-    ld (hl),c
+    ld (hl),c               ; в ячейку — E, D, C (младший байт первым)
     pop de
     ret
 
-; Called after FT_REG_DLSWAP is written. Key D switches the overlay at the
-; end of a pass, so the next pass starts with all stamps.
+; -----------------------------------------------------------------------------
+; hudAccount — вызывается после записи FT_REG_DLSWAP. Клавиша D переключает
+; оверлей в конце прохода, так что следующий проход начинается со всеми
+; отметками.
+; Вызывает: главный цикл main.asm, последним шагом прохода.
+; Вход: extraPressed (input.asm), отметки hudT0..hudT3.
+; Выход: hudMax, hudLoops, раз в 59 обновлений — новый текст в hudText.
+; Портит: A, BC, DE, HL.
+; Что делает:
+;  1. D нажата впервые — включить/выключить замер и начать отсчёт заново.
+;  2. Замер выключен — выйти.
+;  3. Отметка T4, счётчик проходов hudLoops + 1.
+;  4. Для каждой из пяти частей (таблица hudPairs) — время этой части;
+;     если оно больше записанного максимума, оно становится максимумом.
+;  5. Если с прошлого показа прошло 59 обновлений экрана — перевести числа
+;     в текст hudText и начать новый отрезок (hudReset).
+; -----------------------------------------------------------------------------
 hudAccount:
     ld a,(extraPressed)
-    and 4
+    and 4                   ; бит 2 — клавиша D нажата в этом проходе
     jr z,.same
     ld a,(hudOn)
-    xor 1
+    xor 1                   ; xor 1 переключает 0 <-> 1
     ld (hudOn),a
-    jp hudReset
+    jp hudReset             ; начать замер с чистого листа (hudReset сам сделает ret)
 .same:
     ld a,(hudOn)
     or a
-    ret z
+    ret z                   ; замер выключен
     ld hl,hudT4
-    call hudStamp
+    call hudStamp           ; T4 — конец прохода
     ld hl,hudLoops
-    inc (hl)
+    inc (hl)                ; ещё один проход
+    ; Пять пар отметок: время части = позже - раньше; больше максимума —
+    ; новый максимум. Строка hudPairs: адрес поздней отметки, адрес ранней,
+    ; адрес 3-байтового максимума.
     ld hl,hudPairs
     ld b,5
 .pair:
-    push bc
+    push bc                 ; B — счётчик пар
     ld e,(hl)
     inc hl
     ld d,(hl)
-    inc hl
+    inc hl                  ; DE = адрес поздней отметки
     ld c,(hl)
     inc hl
     ld b,(hl)
-    inc hl
-    push hl
+    inc hl                  ; BC = адрес ранней отметки
+    push hl                 ; HL указывает в таблице на адрес максимума
     ld h,b
     ld l,c
-    ex de,hl                ; HL = later, DE = earlier
+    ex de,hl                ; HL = поздняя отметка, DE = ранняя
+    ; 24-битное вычитание по байтам, от младшего к старшему: первый байт —
+    ; sub, следующие — sbc, она вычитает ещё и заём (флаг C) от прошлого
+    ; байта. Часы идут по кругу, но разность по модулю 2^24 всё равно верна.
     ld a,(de)
     ld c,a
     ld a,(hl)
@@ -79,15 +140,17 @@ hudAccount:
     ld c,a
     ld a,(hl)
     sbc a,c
-    ld (hudD+2),a
+    ld (hudD+2),a           ; hudD = время части в тактах 60 МГц
     pop hl
     ld e,(hl)
     inc hl
     ld d,(hl)
-    inc hl
+    inc hl                  ; DE = адрес максимума этой части
+    push hl                 ; HL указывает на следующую пару — сохранить
+    ex de,hl                ; HL = ячейка максимума
     push hl
-    ex de,hl                ; HL = max slot
-    push hl
+    ; Сравнение: максимум - hudD. Результат никуда не пишется, важен только
+    ; заём (флаг C) после старшего байта: C = 1 — максимум меньше hudD.
     ld a,(hudD)
     ld c,a
     ld a,(hl)
@@ -102,42 +165,52 @@ hudAccount:
     ld c,a
     ld a,(hl)
     sbc a,c
-    pop de
-    jr nc,.keep
+    pop de                  ; DE = ячейка максимума
+    jr nc,.keep             ; заёма нет: максимум >= hudD, оставить как есть
     ld hl,hudD
     ld bc,3
-    ldir
+    ldir                    ; ldir копирует BC байт из (HL) в (DE): максимум = hudD
 .keep:
-    pop hl
-    pop bc
-    djnz .pair
+    pop hl                  ; указатель на следующую пару
+    pop bc                  ; счётчик пар
+    djnz .pair              ; djnz: B = B - 1 и переход, если B не 0
+    ; Прошло ли 59 обновлений экрана с начала отрезка? REG_FRAMES — счётчик
+    ; кадров FT812, берём его младший байт. Разность по модулю 256 верна и
+    ; при переходе счётчика через 0.
     FT_RD_REG8 FT_REG_FRAMES
     ld hl,hudMark
-    sub (hl)
+    sub (hl)                ; A = кадров с начала отрезка
     cp 59
-    ret c
+    ret c                   ; меньше 59 — показывать рано (C = 1, если A < 59)
+    ; Переводим числа в текст. DE — позиция поля в hudText (см. hudText).
     ld de,hudText+4
     ld a,(hudLoops)
-    call hudInt
+    call hudInt             ; UPS — проходов за отрезок
     ld de,hudText+12
     ld hl,hudMax
-    call hudMs
+    call hudMs              ; UPD — scan + update
     ld de,hudText+HudCols+4
     ld hl,hudMax+3
-    call hudMs
+    call hudMs              ; SND — sound
     ld de,hudText+HudCols+15
     ld hl,hudMax+6
-    call hudMs
+    call hudMs              ; REN — render
     ld de,hudText+2*HudCols+3
     ld hl,hudMax+9
-    call hudMs
+    call hudMs              ; DL — передача списка
     ld de,hudText+2*HudCols+14
     ld hl,hudMax+12
-    call hudMs
+    call hudMs              ; ALL — весь проход
+; -----------------------------------------------------------------------------
+; hudReset — начать новый отрезок замера: запомнить текущий кадр FT812 в
+; hudMark, обнулить счётчик проходов и все пять максимумов (15 байт).
+; Сюда попадают и сверху (после показа чисел), и по jp из hudAccount при
+; нажатии D. Портит: A, BC, HL.
+; -----------------------------------------------------------------------------
 hudReset:
     FT_RD_REG8 FT_REG_FRAMES
     ld (hudMark),a
-    xor a
+    xor a                   ; A = 0
     ld (hudLoops),a
     ld hl,hudMax
     ld b,15
@@ -147,7 +220,19 @@ hudReset:
     djnz .clear
     ret
 
-; (HL) = 24-bit FT812 ticks -> "ddd.d" ms at DE
+; -----------------------------------------------------------------------------
+; hudMs — (HL) = 24-битное число тактов FT812 -> "ddd.d" мс по адресу DE.
+; Вызывает: hudAccount. Вход: HL — адрес 3-байтового числа (младший байт
+; первым), DE — куда писать 5 знаков. Выход: текст записан. Портит: A, BC,
+; DE, HL.
+; 1 мс = 60 000 тактов 60 МГц, поэтому 6000 тактов = 0,1 мс: делим число на
+; 6000 и получаем время в десятых долях миллисекунды. Наибольшее 24-битное
+; число 16 777 215 даёт 2796 (279,6 мс), так что частное умещается в HL.
+; Деление — «столбиком» в двоичном виде, 24 шага: делимое C:HL сдвигается
+; влево, выдвинутый бит входит в остаток DE; если остаток >= 6000, из него
+; вычитают 6000, а в освободившийся младший бит L пишут 1 (бит частного).
+; После 24 шагов в C:HL — частное, в DE — остаток.
+; -----------------------------------------------------------------------------
 hudMs:
     ld a,(hl)
     inc hl
@@ -155,105 +240,136 @@ hudMs:
     inc hl
     ld c,(hl)
     ld l,a
-    ld h,b                  ; C:HL
-    push de
-    ld de,0
-    ld b,24
+    ld h,b                  ; C:HL (C — старший байт, L — младший)
+    push de                 ; DE понадобится под остаток — адрес текста сохранить
+    ld de,0                 ; остаток = 0
+    ld b,24                 ; 24 бита — 24 шага
+; Сдвиг на один бит цепочки D:E:C:H:L влево. add hl,hl сдвигает HL, и
+; старший бит H уходит во флаг C. rl r сдвигает регистр влево, вдвигая
+; снизу флаг C, а свой старший бит отдаёт во флаг: так бит переходит
+; H -> C -> E -> D. Число 6000 вычитается по байтам: 6000 & 255 — младший
+; байт, 6000 >> 8 — старший; эти выражения считает ассемблер при сборке.
 .bit:
     add hl,hl
     rl c
     rl e
-    rl d
-    ld a,e
+    rl d                    ; старший бит делимого вошёл в остаток DE
+    ld a,e                  ; DE - 6000 только ради флага C, сам DE не меняется
     sub 6000 & 255
     ld a,d
     sbc a,6000 >> 8
-    jr c,.next
+    jr c,.next              ; DE < 6000 — бит частного 0
     ld a,e
     sub 6000 & 255
     ld e,a
     ld a,d
     sbc a,6000 >> 8
-    ld d,a
-    inc l
+    ld d,a                  ; DE = DE - 6000
+    inc l                   ; бит частного 1 (младший бит L после сдвига был 0)
 .next:
     djnz .bit
-    pop de
+    pop de                  ; DE = куда писать
     ld bc,-1000
-    call hudDigit
+    call hudDigit           ; сотни миллисекунд
     ld bc,-100
-    call hudDigit
+    call hudDigit           ; десятки миллисекунд
     ld bc,-10
-    call hudDigit
+    call hudDigit           ; единицы миллисекунд
     ld a,'.'
     ld (de),a
     inc de
-    ld a,l
-    add a,'0'
+    ld a,l                  ; остались десятые доли (0..9)
+    add a,'0'               ; цифра -> её символ
     ld (de),a
     ret
 
-; A -> "ddd" at DE
+; -----------------------------------------------------------------------------
+; hudInt — A -> "ddd" по адресу DE (число 0..255 тремя цифрами с нулями).
+; Вызывает: hudAccount (UPS). Портит: A, BC, DE, HL.
+; -----------------------------------------------------------------------------
 hudInt:
     ld l,a
-    ld h,0
+    ld h,0                  ; HL = A
     ld bc,-100
-    call hudDigit
+    call hudDigit           ; сотни
     ld bc,-10
-    call hudDigit
+    call hudDigit           ; десятки
     ld a,l
-    add a,'0'
+    add a,'0'               ; единицы
     ld (de),a
     ret
 
+; -----------------------------------------------------------------------------
+; hudDigit — одна десятичная цифра числа HL.
+; Вход: HL — число, BC — минус вес разряда (-1000, -100 или -10), DE — куда
+; писать. Выход: в (DE) символ цифры, DE = DE + 1, HL = остаток от деления
+; на вес. Портит: A.
+; Вес вычитается (прибавляется отрицательное BC), пока число не станет
+; меньше нуля, а A считает вычитания, начиная с символа '0'-1.
+; -----------------------------------------------------------------------------
 hudDigit:
     ld a,'0'-1
 .d:
-    inc a
-    add hl,bc
-    jr c,.d
-    sbc hl,bc
+    inc a                   ; ещё один шаг: следующий символ цифры
+    add hl,bc               ; HL = HL - вес. Флаг C = 1, если HL был >= веса
+    jr c,.d                 ; вычитание удалось — ещё раз
+    sbc hl,bc               ; перебрали на один вес. Здесь C = 0, поэтому
+                            ; sbc hl,bc = HL - BC = HL + вес — вернули его
     ld (de),a
     inc de
     ret
 
-; DE = end of the display list (after DISPLAY). Appends the text in the
-; game's own font (as render.lines draws it), ends the list again.
-HudX equ 8
-HudY equ 8
-HudPitch equ 36
+; -----------------------------------------------------------------------------
+; hudDraw — DE = конец списка отображения (после DISPLAY). Дописывает текст
+; шрифтом самой игры (так, как его рисует render.lines) и снова завершает
+; список.
+; Вызывает: главный цикл, после schemeDraw.
+; Вход: DE — адрес сразу за командой DISPLAY в буфере списка, hudText.
+; Выход: DE — снова сразу за новой командой DISPLAY. Портит: A, BC, HL.
+; Порядок: шаг назад на 4 байта (DISPLAY затирается) -> hudHead (сброс
+; состояния FT812 и чёрный прямоугольник) -> FontDL (шрифт игры) ->
+; hudTail (жёлтый цвет, BEGIN BITMAPS) -> 3 строки по 22 знака -> DISPLAY.
+; Знаки: пробел — только сдвиг вправо; символы до 'A' (цифры, '.', '-') —
+; клетка = код - 32; буквы A..Z — клетка из таблицы hudRoman.
+; Координаты: drawX — в единицах render.vertex (1 единица = 2 точки, vertex
+; удваивает X), drawY — в точках экрана.
+; -----------------------------------------------------------------------------
+HudX equ 8                          ; левый край текста: 8 единиц = 16 точек
+HudY equ 8                          ; верх первой строки: 8 точек
+HudPitch equ 36                     ; шаг строк: 36 точек (знак 32 + промежуток 4)
 hudDraw:
     ld a,(hudOn)
     or a
-    ret z
+    ret z                   ; замер выключен — ничего не рисуем
     dec de
     dec de
     dec de
-    dec de
+    dec de                  ; назад на команду DISPLAY: пишем поверх неё
     ld hl,hudHead
     ld bc,hudHeadLen
-    ldir
-    emit FontDL, FontDLLen
+    ldir                    ; сброс состояния и чёрный прямоугольник
+    emit FontDL, FontDLLen  ; макрос из render.asm: ld hl,FontDL / ld bc,FontDLLen / ldir
     ld hl,hudTail
     ld bc,hudTailLen
-    ldir
-    ld hl,hudText
+    ldir                    ; жёлтый цвет, BEGIN BITMAPS
+    ld hl,hudText           ; HL — по тексту оверлея
     ld bc,HudY
     ld (drawY),bc
-    ld c,3
+    ld c,3                  ; C — счётчик строк
 .line:
     push bc
     ld bc,HudX
-    ld (drawX),bc
-    ld b,HudCols
+    ld (drawX),bc           ; строка начинается у левого края
+    ld b,HudCols            ; B — счётчик знаков в строке
 .char:
-    push bc
+    push bc                 ; BC испортят vertex и поиск в таблице
     ld a,(hl)
     inc hl
     cp ' '
-    jr z,.skip
+    jr z,.skip              ; пробел — команд не нужно, только сдвиг
     cp 'A'
-    jr c,.ascii
+    jr c,.ascii             ; код меньше 'A' — цифры и знаки
+    ; Буква: HL = hudRoman + (буква - 'A'), A = номер клетки из таблицы.
     push hl
     sub 'A'
     ld l,a
@@ -264,9 +380,9 @@ hudDraw:
     pop hl
     jr .cell
 .ascii:
-    sub 32
+    sub 32                  ; блок ASCII шрифта: клетка = код - 32
 .cell:
-    ld (de),a
+    ld (de),a               ; команда CELL: байты n,0,0,6 = #060000nn
     inc de
     xor a
     ld (de),a
@@ -278,12 +394,12 @@ hudDraw:
     inc de
     push hl
     ld hl,(drawX)
-    call vertex
+    call vertex             ; render.asm: VERTEX2F(2*HL, drawY), DE += 4
     pop hl
 .skip:
     push hl
     ld hl,(drawX)
-    ld bc,16
+    ld bc,16                ; следующий знак: 16 единиц = 32 точки
     add hl,bc
     ld (drawX),hl
     pop hl
@@ -291,14 +407,14 @@ hudDraw:
     djnz .char
     push hl
     ld hl,(drawY)
-    ld bc,HudPitch
+    ld bc,HudPitch          ; следующая строка ниже на HudPitch точек
     add hl,bc
     ld (drawY),hl
     pop hl
     pop bc
     dec c
     jr nz,.line
-    xor a
+    xor a                   ; DISPLAY (#00000000) — конец списка
     ld (de),a
     inc de
     ld (de),a
@@ -309,48 +425,192 @@ hudDraw:
     inc de
     ret
 
+; -----------------------------------------------------------------------------
+; schemeDraw — надпись звуковой схемы на заставке.
+; Звуковая схема, найденная при запуске, — только на заставке (mode 0), в
+; правом верхнем углу, ROM-шрифтом ZX Spectrum, белым по чёрной бумаге, как
+; рисует PRINT: TSFM, TS или AY, и +GS с General Sound (sound.asm,
+; soundInit). В 40 точках от верхнего и от правого края экрана, внутри рамки
+; заглавной картинки.
+; Только растровые картинки (BITMAPS), цвета и клетки (CELL) — то, что
+; рисует и рендерер Slot 1 в VDAC4. Поэтому бумага — не прямоугольник, а
+; клетка 96 шрифта, сплошной квадрат, под каждой буквой. (Клетка 96 идёт
+; сразу за 96 знаками ПЗУ 48K #3D00–#3FFF, assets/fonts/zx48_rom_font.png.)
+; Вызывает: главный цикл, после render.
+; Вход: DE — сразу за DISPLAY в буфере списка; mode (game.asm); schemeName,
+; schemeX, gsOn (sound.asm). Выход: DE — сразу за новым DISPLAY.
+; Портит: A, BC, HL.
+; Надпись рисуется в два прохода по одному и тому же тексту (.line):
+; сначала чёрные квадраты (клетка 96), потом белые буквы (клетка = код - 32).
+; -----------------------------------------------------------------------------
+SchemeY equ 40                      ; верх надписи: 40 точек от верха экрана
+SchemeRight equ 984                 ; правый край надписи: 1024 - 40 точек
+schemeDraw:
+    ld a,(mode)
+    or a
+    ret nz                  ; только заставка (mode 0)
+    dec de
+    dec de
+    dec de
+    dec de                  ; назад на команду DISPLAY в конце списка: пишем поверх неё
+    ld hl,schemeHead
+    ld bc,schemeHeadLen
+    ldir                    ; без поворота, VERTEX_FORMAT 0, чёрный цвет
+    emit RomFontDL, RomFontDLLen    ; шрифт ПЗУ: клетки 8×8, масштаб 4
+    ld hl,schemeBegin
+    ld bc,4
+    ldir                    ; BEGIN BITMAPS
+    ld a,96                 ; бумага: сплошной квадрат под каждой буквой
+    ld (schemeCell),a
+    call .line              ; чёрные квадраты
+    ld hl,schemeWhite
+    ld bc,4
+    ldir                    ; COLOR_RGB белый
+    xor a                   ; теперь сами буквы
+    ld (schemeCell),a
+    call .line              ; белые буквы поверх квадратов
+    xor a
+    ld (de),a
+    inc de
+    ld (de),a
+    inc de
+    ld (de),a
+    inc de
+    ld (de),a
+    inc de                  ; DISPLAY — конец списка
+    ret
+; .line — нарисовать всю надпись один раз: название схемы и, если есть
+; General Sound, ещё «+GS». Начало — в точке (schemeX, SchemeY).
+; Хитрость: после call .text выполнение «проваливается» прямо в .text со
+; строкой schemeGS, и ret в конце .text возвращает уже из .line.
+.line:
+    ld hl,SchemeY
+    ld (drawY),hl
+    ld hl,(schemeX)         ; левый край, его вычислил soundInit
+    ld (drawX),hl
+    ld hl,(schemeName)      ; "TSFM", "TS" или "AY" (строки в sound.asm)
+    call .text
+    ld a,(gsOn)
+    or a
+    ret z                   ; General Sound нет
+    ld hl,schemeGS
+; .text — строка HL (кончается нулём) знак за знаком: CELL + VERTEX2F.
+; Номер клетки: schemeCell, если он не 0, иначе код знака - 32.
+.text:
+    ld a,(hl)
+    or a
+    ret z                   ; 0 — конец строки
+    inc hl
+    ld c,a                  ; C = код знака
+    ld a,(schemeCell)
+    or a
+    jr nz,.cell             ; проход «бумаги»: клетка 96 вместо буквы
+    ld a,c
+    sub 32                  ; шрифт ПЗУ начинается с пробела: клетка = код - 32
+.cell:
+    ld (de),a               ; CELL (байты n,0,0,6 = #060000nn)
+    inc de
+    xor a
+    ld (de),a
+    inc de
+    ld (de),a
+    inc de
+    ld a,6
+    ld (de),a
+    inc de
+    push hl
+    ld hl,(drawX)
+    call vertex             ; VERTEX2F(2*drawX, drawY); HL не портит
+    ld bc,16                ; знак шириной 32 точки — это 16 единиц render.vertex
+    add hl,bc
+    ld (drawX),hl
+    pop hl
+    jr .text
+schemeGS: db "+GS",0
+schemeCell: db 0                    ; 96 — проход «бумаги», 0 — проход букв
+; Начало куска команд надписи:
+;   #16000000, #17000000, #18000000, #1A000000 — BITMAP_TRANSFORM_B, C, D, F = 0
+;   #27000000 — VERTEX_FORMAT 0: координаты VERTEX2F в целых точках
+;   #04000000 — COLOR_RGB 0,0,0 (чёрный) для бумаги
+schemeHead:
+    dd #16000000,#17000000,#18000000,#1A000000 ; без поворота и сдвига (масштаб задаёт RomFontDL)
+    dd #27000000                    ; VERTEX_FORMAT 0
+    dd #04000000                    ; чёрный (COLOR_RGB 0,0,0)
+schemeHeadLen equ $-schemeHead
+schemeBegin:
+    dd #1F000001                    ; BEGIN BITMAPS: каждая VERTEX2F рисует картинку
+schemeWhite:
+    dd #04FFFFFF                    ; белый (COLOR_RGB 255,255,255)
+
+; Клетки шрифта игры для латинских букв A..Z (индекс = буква - 'A').
+; Атлас шрифта хранит заглавные русские буквы в порядке КОИ-7 с клетки 64
+; (Ю 64, А 65, Б 66, Ц 67, Д 68, Е 69, ...). Латинские буквы, похожие на
+; русские, берут их рисунок: A->А 65, B->В 87, C->С 83, E->Е 69, H->Н 78,
+; K->К 75, M->М 77, O->О 79, P->Р 82, T->Т 84, X->Х 72. Остальные латинские
+; буквы лежат в клетках 96–110: D 96, F 97, G 98, I 99, J 100, L 101, N 102,
+; Q 103, R 104, S 105, U 106, W 107, V 108, Y 109, Z 110.
+; Та же таблица — roman в tools/story.py.
+;      A  B  C  D  E  F  G  H  I  J   K  L   M  N   O  P  Q   R   S   T  U   V   W   X  Y   Z
 hudRoman:
     db 65,87,83,96,69,97,98,78,99,100,75,101,77,102,79,82,103,104,105,84,106,108,107,72,109,110
+; Начало оверлея: сбросить то, что могла оставить сцена, и нарисовать
+; чёрный прямоугольник под текстом.
 hudHead:
     dd #1B000000                    ; SCISSOR_XY 0,0
-    dd #1C000000 | (1024 << 12) | 768
+    dd #1C000000 | (1024 << 12) | 768   ; SCISSOR_SIZE 1024×768: рисовать можно по всему экрану
+    ; BITMAP_TRANSFORM_A..F: A = E = #100 (256, то есть масштаб 1), B = C = D = F = 0 —
+    ; единичная матрица, ни поворота, ни сдвига. Масштаб 4 потом задаст FontDL.
     dd #15000100,#16000000,#17000000,#18000000,#19000100,#1A000000
-    dd #27000000,#2B000000,#2C000000 ; VERTEX_FORMAT 0, no translation
-    dd #0A0700FF                    ; STENCIL_FUNC ALWAYS
-    dd #09000700                    ; ALPHA_FUNC ALWAYS
-    dd #0B000014                    ; BLEND_FUNC SRC_ALPHA, ONE_MINUS_SRC_ALPHA
-    dd #100000FF                    ; COLOR_A 255
-    dd #04000000                    ; black
-    dd #1F000009                    ; RECTS
-    ; render.vertex doubles X (logical units), so the box is in pixels: 2 * X.
+    dd #27000000,#2B000000,#2C000000 ; VERTEX_FORMAT 0; без смещения: VERTEX_TRANSLATE_X = Y = 0
+    dd #0A0700FF                    ; STENCIL_FUNC ALWAYS (функция 7, ref 0, маска #FF): трафарет не мешает
+    dd #09000700                    ; ALPHA_FUNC ALWAYS (функция 7, ref 0): рисовать все точки
+    dd #0B000014                    ; BLEND_FUNC SRC_ALPHA, ONE_MINUS_SRC_ALPHA (коды 2 и 4): обычное смешивание
+    dd #100000FF                    ; COLOR_A 255: непрозрачно
+    dd #04000000                    ; чёрный (COLOR_RGB 0,0,0)
+    dd #1F000009                    ; BEGIN RECTS (9): каждая пара VERTEX2F — углы прямоугольника
+    ; render.vertex удваивает X (там X в логических единицах), а здесь углы
+    ; пишутся прямо в точках, поэтому 2 * X. VERTEX2F = #40000000 | x << 15 | y.
+    ; Левый верхний угол: x = 2*8 - 8 = 8, y = 8 - 6 = 2.
     dd #40000000 | ((2 * HudX - 8) << 15) | (HudY - 6)
+    ; Правый нижний: x = 2*(8 + 22*16) + 8 = 728, y = 8 + 3*36 + 2 = 118.
     dd #40000000 | ((2 * (HudX + HudCols * 16) + 8) << 15) | (HudY + 3 * HudPitch + 2)
 hudHeadLen equ $-hudHead
+; После FontDL: цвет текста и начало рисования картинок.
 hudTail:
-    dd #04FFFF00                    ; yellow
-    dd #1F000001                    ; BITMAPS
+    dd #04FFFF00                    ; жёлтый (COLOR_RGB 255,255,0)
+    dd #1F000001                    ; BEGIN BITMAPS (1)
 hudTailLen equ $-hudTail
 
+; Текст оверлея: 3 строки по HudCols = 22 знака. Прочерки заменяют числа,
+; пока hudAccount их не посчитает. Поля (смещение от hudText):
+;   строка 0: +4 UPS (3 цифры), +12 UPD, +18 четыре буквы звуковой схемы
+;   строка 1: +HudCols+4 SND, +HudCols+15 REN
+;   строка 2: +2*HudCols+3 DL, +2*HudCols+14 ALL; в конце MS — миллисекунды
+; Время — 5 знаков «ddd.d».
 hudText:
     db "UPS --- UPD ---.- "
+; Звуковая схема: музыка (FM, AY, A1) и эффекты (GS, AY, A1). AYAY — для
+; TurboSound; soundInit (sound.asm) пишет сюда то, что нашёл.
 hudSound:
     db "AYAY"
     db "SND ---.-  REN ---.-  "
     db "DL ---.-  ALL ---.- MS"
-    assert $-hudText == 3*HudCols
+    assert $-hudText == 3*HudCols   ; сборка остановится, если длина строк собьётся
+; Части прохода: адрес поздней отметки, адрес ранней, ячейка максимума.
 hudPairs:
-    dw hudT1,hudT0,hudMax
-    dw hudT2,hudT1,hudMax+3
-    dw hudT3,hudT2,hudMax+6
-    dw hudT4,hudT3,hudMax+9
-    dw hudT4,hudT0,hudMax+12
-hudT0: ds 3
-hudT1: ds 3
-hudT2: ds 3
-hudT3: ds 3
-hudT4: ds 3
-hudD: ds 3
-hudMax: ds 15
-hudOn: db 0
-hudLoops: db 0
-hudMark: db 0
+    dw hudT1,hudT0,hudMax           ; UPD: scan + update
+    dw hudT2,hudT1,hudMax+3         ; SND: sound
+    dw hudT3,hudT2,hudMax+6         ; REN: render
+    dw hudT4,hudT3,hudMax+9         ; DL: schemeDraw, hudDraw, передача списка, DLSWAP
+    dw hudT4,hudT0,hudMax+12        ; ALL: весь проход
+; Отметки времени — младшие 24 бита REG_CLOCK, младший байт первым.
+hudT0: ds 3                         ; после ожидания DLSWAP
+hudT1: ds 3                         ; после update
+hudT2: ds 3                         ; после sound
+hudT3: ds 3                         ; после render
+hudT4: ds 3                         ; после записи DLSWAP (в hudAccount)
+hudD: ds 3                          ; время текущей части (позже - раньше)
+hudMax: ds 15                       ; пять максимумов по 3 байта, порядок как в hudPairs
+hudOn: db 0                         ; 1 — замер включён (клавиша D)
+hudLoops: db 0                      ; проходов цикла с начала отрезка
+hudMark: db 0                       ; младший байт REG_FRAMES в начале отрезка

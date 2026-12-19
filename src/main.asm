@@ -1,123 +1,258 @@
+; =============================================================================
+; main.asm — главный файл игры «Новая тайна Буратино» для ZX Evolution
+; (конфигурация TS-Conf) с видеокартой на FT812 (VDAC2 или VDAC4 в режиме Slot 1).
+;
+; Этот файл получает на вход ассемблер sjasmplus: tools/assemble.py запускает
+; его как src/main.asm из корня проекта. Все остальные исходники подключаются
+; отсюда директивой include, поэтому вся игра — одна программа с общими
+; метками: метка из game.asm видна в hud.asm и наоборот.
+;
+; ОБЩАЯ КАРТИНА
+; Z80 сам ничего не рисует. Картинку строит графический чип FT812, а Z80
+; только составляет для него «список отображения» (display list, DL): массив
+; 32-битных команд вроде «возьми картинку из памяти FT812 и нарисуй её в
+; точке X,Y». Этот список Z80 передаёт в FT812 по шине SPI. Вся графика
+; (1 МБ) копируется в память FT812 (RAM_G) один раз при запуске, а каждый
+; кадр передаётся только короткий список команд.
+;
+; ЗАПУСК (метка start)
+;  1. Настройка TS-Conf: процессор 14 МГц, кэш, страницы памяти, прерывание
+;     кадра (оно нужно только для пауз HALT, пока запускается FT812).
+;  2. Запуск FT812, режим 1024×768 59 Гц, первый список — чёрный экран.
+;  3. Видеовыход переключается на FT812, пауза 0,5 с, прерывания выключаются.
+;  4. upload: 64 страницы графики (#10–#4F) копируются в RAM_G FT812.
+;  5. ready: поиск звуковых карт (soundInit), клавиатура PS/2 (inputInit),
+;     начальное состояние игры (gameInit).
+;
+; ГЛАВНЫЙ ЦИКЛ (метка loop) — один проход на одно обновление экрана (59 Гц):
+;  1. Ждём, пока FT812 начнёт показывать предыдущий список (REG_DLSWAP = 0).
+;  2. scan   (input.asm)  — опрос клавиатуры PS/2, клавиатуры Спектрума, Kempston.
+;  3. update (game.asm)   — логика игры: герой, сцены, диалоги, инвентарь.
+;  4. sound  (sound.asm)  — один шаг музыки и эффектов.
+;  5. render (render.asm) — построение списка отображения в буфере dl (#4200).
+;  6. schemeDraw, hudDraw (hud.asm) — надпись звуковой схемы на заставке и
+;     оверлей замера времени (клавиша D) дописываются в конец списка.
+;  7. Список передаётся по SPI в RAM_DL FT812 (FT.WriteDL), а запись
+;     REG_DLSWAP = FRAME велит FT812 показать его с начала следующего кадра.
+;  8. hudAccount (hud.asm) — учёт времени для оверлея замера.
+;  Между шагами hudStamp запоминает показания часов FT812 (hudT0..hudT4),
+;  по ним оверлей замера считает, сколько длится каждая часть прохода.
+;
+; ПАМЯТЬ: четыре окна Z80 по 16 КБ и страницы, включённые в них
+;   #0000–#3FFF  страница #00: с #0800 — данные мира (world.bin)
+;   #4000–#7FFF  страница #05: таблица векторов прерываний с #4000, буфер
+;                списка с #4200, стек ниже #4FFF, код с #5000 (core.bin)
+;   #8000–#BFFF  страница #06: карты BU2_L0/L1 и куски списков (data.bin)
+;   #C000–#FFFF  переключается по ходу дела (порт PAGE3): графика при
+;                загрузке, музыка, тексты, движения героя и т. д.
+; Полный список страниц — в README.md, раздел «Банки памяти».
+; =============================================================================
+
+; DEVICE: виртуальная машина sjasmplus с 4096 КБ памяти. Код собирается в её
+; память по адресам из org, а savebin в конце файла сохраняет нужные куски.
     DEVICE ZXSPECTRUM4096
+; С этим определением макросы TSLib (SetPage0, Video_Setting, INT_Setting и др.)
+; пишут регистры TS-Conf не командой OUT, а записью в память через окно
+; регистров (его открывает FMapAddrInit, см. ниже).
     define MAPPING_REGISTERS
-TSLibPage equ #00
+TSLibPage equ #00                   ; страница для окна #0000, её ставит FMapAddrInit
+; Номера страниц, которые раскладывает сборка (tools/assemble.py пишет этот
+; файл): VideoBase, MusicBase, DialogPage, FmPage0..7, GsBase и т. д.
     include "../Build/layout.inc"
-InterruptVA equ #4000
-ResolutionWidthPtr equ #41f3
-ResolutionHeightPtr equ #41f5
-    include "TSConf.inc"
-    include "Memory/Include.inc"
-    include "Cache/Macro.inc"
-    include "Video/Macro.inc"
-    include "INT/Macro.inc"
-    include "System/Macro.inc"
-    include "FT/DL  Macro.inc"
-    include "FT/812 Macro.inc"
+InterruptVA equ #4000               ; таблица векторов прерываний IM 2 (старший байт -> регистр I)
+ResolutionWidthPtr equ #41f3        ; сюда FT_RESOLUTION пишет ширину экрана (2 байта) ...
+ResolutionHeightPtr equ #41f5       ; ... а сюда, следом, высоту
+; Библиотека TSLib (из проекта R-Type, путь задаёт ключ --inc): порты TS-Conf
+; и макросы для памяти, кэша, видео, прерываний, частоты процессора и FT812.
+    include "TSConf.inc"            ; номера портов и константы TS-Conf
+    include "Memory/Include.inc"    ; страницы памяти: SetPage0..SetPage2, FMapAddrInit
+    include "Cache/Macro.inc"       ; Cache_Setting — кэш процессора
+    include "Video/Macro.inc"       ; Video_Setting — видеорежим TS-Conf
+    include "INT/Macro.inc"         ; INT_Setting — какие прерывания разрешены
+    include "System/Macro.inc"      ; System_Setting — частота процессора, кэш
+    include "FT/DL  Macro.inc"      ; макросы команд списка отображения FT812
+    include "FT/812 Macro.inc"      ; макросы обмена с FT812: FT_RD_REG8, FT_WR_REG8, FT_DELAY...
+; Загрузчик SPG начинает выполнение с адреса #5000 (Start = 0x5000 в
+; tools/assemble.py). Сразу за переходом лежит библиотека FT812, поэтому
+; первой командой её перепрыгиваем.
     org #5000
     jp start
-    include "FT/81x Const.inc"
+    include "FT/81x Const.inc"      ; адреса памяти и регистров FT812, коды команд
+; module FT: все метки внутри получают приставку «FT.», например FT.WriteDL,
+; FT.WriteMem, — так они не путаются с метками игры.
     module FT
     include "FT/812 Func.asm"
     endmodule
+
+; -----------------------------------------------------------------------------
+; start — точка входа. Настраивает TS-Conf, запускает FT812, загружает
+; графику и уходит в главный цикл. Обратно не возвращается.
+; -----------------------------------------------------------------------------
 start:
-    di
-    ld sp,#4fff
+    di                              ; пока всё не настроено — без прерываний
+    ld sp,#4fff                     ; стек растёт вниз от #4FFF, под кодом
+    ; Макрос TSLib: открывает окно регистров TS-Conf (FMADDR = FM_EN). Пока
+    ; оно открыто, запись по адресу #0400 + старший байт номера порта попадает
+    ; в регистр TS-Conf (PAGE0 = #10AF -> #0410); так работают макросы ниже.
+    ; Ещё он включает ОЗУ в окно #0000 с разрешённой записью и ставит туда
+    ; страницу TSLibPage.
     FMapAddrInit
-    System_Setting SYS_ZCLK14 | SYS_CACHEEN
-    Cache_Setting EN_0000 | EN_4000 | EN_8000
-    SetPage0 #00
-    SetPage1 #05
-    SetPage2 #06
-    Video_Setting VID_NOGFX
+    System_Setting SYS_ZCLK14 | SYS_CACHEEN     ; процессор на 14 МГц, кэш включён
+    Cache_Setting EN_0000 | EN_4000 | EN_8000   ; кэшировать окна #0000–#BFFF (окно #C000 — без кэша)
+    SetPage0 #00                    ; #0000: мир — переходы, события, зоны, позиции, анимация
+    SetPage1 #05                    ; #4000: векторы, буфер списка, стек, код
+    SetPage2 #06                    ; #8000: карты и куски списков отображения
+    Video_Setting VID_NOGFX         ; своя графика TS-Conf выключена, на выходе пока не FT812
+    ; Прерывание кадра TS-Conf нужно только для пауз FT_DELAY: этот макрос
+    ; ждёт командой HALT, а HALT заканчивается лишь по прерыванию.
+    ; Режим IM 2: при прерывании Z80 берёт адрес обработчика из ячейки
+    ; I*256 + байт, который выдаёт устройство. TS-Conf для прерывания кадра
+    ; выдаёт INT_VEC_FRAME = #FF, значит адрес лежит в #40FF–#4100.
     ld hl,frameIrq
-    ld (InterruptVA+INT_VEC_FRAME),hl
+    ld (InterruptVA+INT_VEC_FRAME),hl   ; (#40FF) = адрес обработчика frameIrq
     ld a,high InterruptVA
-    ld i,a
+    ld i,a                          ; I = #40 — старший байт адреса таблицы
     im 2
-    INT_Setting INT_MSK_FRAME
+    INT_Setting INT_MSK_FRAME       ; разрешить только прерывание кадра
     ei
+    ; Запуск FT812 (макросы TSLib). FT_BOOT_UP будит чип (команды ACTIVE,
+    ; внешняя частота), ждёт, пока регистр REG_ID станет #7C (чип готов) и
+    ; REG_CPURESET — 0, и задаёт начальные настройки. FT_CMD_RESET сбрасывает
+    ; сопроцессор FT812 и его очередь команд.
     FT_BOOT_UP
     FT_CMD_RESET
+    ; Видеорежим 1024×768 59 Гц: тайминги развёртки, а ширина 1024 и высота
+    ; 768 записываются в ResolutionWidthPtr и ResolutionHeightPtr.
     FT_RESOLUTION VM_1024_768_59Hz,ResolutionWidthPtr
+    ; Первый список отображения — чёрный экран (black, 8 байт) в RAM_DL с
+    ; начала (смещение DE = 0). FT.WriteDL: HL — откуда, BC — сколько байт.
     ld hl,black
     ld bc,8
     ld de,0
     call FT.WriteDL
+    ; REG_DLSWAP = DLSWAP_FRAME (2): показать новый список с начала
+    ; следующего кадра. Когда FT812 переключится, регистр снова станет 0.
     FT_WR_REG8 FT_REG_DLSWAP,FT_DLSWAP_FRAME
-    ; Assert M_SEL (VID_FT812) before FT_DELAY 25 (500 ms) so VDAC4's Tang Slot 1
-    ; SWITCH_IDLE_MS (500 ms while M_SEL=0) cannot drop back to Slot 0 and reset FT812.
+    ; Включаем M_SEL (VID_FT812) до FT_DELAY 25 (500 мс), чтобы Slot 1 платы
+    ; Tang в VDAC4 не вернулся в Slot 0 по таймеру SWITCH_IDLE_MS (500 мс,
+    ; пока M_SEL = 0) и не сбросил этим FT812.
     Video_Setting VID_FT812 | VID_NOGFX
-    FT_DELAY 25
+    FT_DELAY 25                     ; 25 прерываний кадра по 20 мс = 0,5 с
+    ; Запуск закончен: прерывания больше не нужны, главный цикл сам ждёт
+    ; FT812 по регистру REG_DLSWAP.
     di
     INT_Setting 0
-    xor a
+    ; Закрываем окно регистров (FMADDR = 0): запись в #0000–#0FFF снова идёт
+    ; в ОЗУ. Дальше порты TS-Conf — только командой OUT.
+    ; out (c),a выводит A в порт, полный 16-битный адрес которого лежит в BC.
+    xor a                           ; xor a — быстрый способ сделать A = 0 (1 байт вместо 2 у ld a,0)
     ld bc,FMADDR
     out (c),a
+
+; -----------------------------------------------------------------------------
+; upload — копирует всю графику в RAM_G FT812: VideoPages = 64 страницы по
+; 16 КБ (страницы VideoBase..VideoBase+63 = #10–#4F), то есть 1 МБ.
+; Каждая страница по очереди включается в окно #C000 (порт PAGE3) и
+; передаётся по SPI в FT812.
+; Адрес в памяти FT812 24-битный и хранится в A:DE (A — старший байт,
+; DE — младшие 16 бит). FT.WriteMem возвращает A:DE, уже увеличенный на
+; число переданных байт, поэтому страницы ложатся в RAM_G подряд с адреса 0.
+; -----------------------------------------------------------------------------
 upload:
     xor a
-    ld de,0
-    ld b,VideoPages
+    ld de,0                         ; A:DE = 0 — начало RAM_G
+    ld b,VideoPages                 ; B — счётчик страниц: 64, 63, ..., 1
+; Метка с точкой (.next) — локальная: на самом деле она называется
+; upload.next, и в других подпрограммах можно снова завести свою .next.
 .next:
-    push bc
-    push af
+    push bc                         ; сохранить счётчик: WriteMem портит BC
+    push af                         ; сохранить A — старший байт адреса FT812
     ld a,VideoPages+VideoBase
-    sub b
+    sub b                           ; страница = 80 - B: при B = 64 это #10, при B = 1 — #4F
     ld bc,PAGE3
-    out (c),a
+    out (c),a                       ; включить эту страницу в окно #C000
     pop af
-    ld hl,#c000
-    ld bc,#4000
-    call FT.WriteMem
+    ld hl,#c000                     ; откуда: начало окна
+    ld bc,#4000                     ; сколько: 16384 байта, вся страница
+    call FT.WriteMem                ; в RAM_G по адресу A:DE; A:DE += #4000
     pop bc
-    djnz .next
+    djnz .next                      ; djnz: B = B - 1 и переход, если B не 0
+
+; Инициализация остальных частей игры.
 ready:
-    call soundInit
-    call inputInit
-    call gameInit
+    call soundInit                  ; sound.asm: найти YM2203, второй AY, General Sound; загрузить сэмплы
+    call inputInit                  ; input.asm: очистить буфер клавиатуры PS/2
+    call gameInit                   ; game.asm: заставка (mode 0), начальные переменные
+
+; -----------------------------------------------------------------------------
+; loop — главный цикл. Один проход — один кадр игры. Порядок шагов описан в
+; шапке файла. Регистры между вызовами не хранят ничего важного, кроме DE
+; после render: это адрес конца списка отображения в буфере dl.
+; -----------------------------------------------------------------------------
 loop:
+    ; Ждём, пока FT812 переключится на список, переданный в прошлом проходе:
+    ; REG_DLSWAP = 2 — ещё не переключился, 0 — переключился. Только после
+    ; этого RAM_DL можно переписывать. Так цикл идёт не чаще 59 раз в секунду.
     FT_RD_REG8 FT_REG_DLSWAP
-    or a
+    or a                            ; or a: A не меняется, но флаг Z = 1, если A = 0
     jr nz,loop
     ld hl,hudT0
-    call hudStamp
-    call scan
-    call update
+    call hudStamp                   ; T0 — начало прохода (замер, hud.asm)
+    call scan                       ; клавиши и джойстик -> held, pressed, extraPressed
+    call update                     ; логика игры
     ld hl,hudT1
-    call hudStamp
-    call sound
+    call hudStamp                   ; T1 — после логики
+    call sound                      ; музыка и эффекты
     ld hl,hudT2
-    call hudStamp
-    call render
+    call hudStamp                   ; T2 — после звука
+    call render                     ; список отображения в dl; на выходе DE = его конец
     ld hl,hudT3
-    call hudStamp
-    call hudDraw
+    call hudStamp                   ; T3 — после render (hudStamp сохраняет DE)
+    call schemeDraw                 ; звуковая схема на заставке (дописывает в список)
+    call hudDraw                    ; оверлей замера, если включён (дописывает в список)
+    ; Длина списка BC = DE - dl. У Z80 нет 16-битного вычитания без заёма,
+    ; поэтому сначала or a (сбрасывает флаг переноса C), потом sbc hl,de.
     ld hl,dl
-    ex de,hl
+    ex de,hl                        ; HL = конец списка, DE = dl (начало)
     or a
-    sbc hl,de
+    sbc hl,de                       ; HL = длина в байтах
     ld b,h
-    ld c,l
-    ex de,hl
-    ld de,0
-    call FT.WriteDL
-    FT_WR_REG8 FT_REG_DLSWAP,FT_DLSWAP_FRAME
-    call hudAccount
+    ld c,l                          ; BC = длина
+    ex de,hl                        ; HL = dl — откуда передавать
+    ld de,0                         ; DE = 0 — с начала RAM_DL
+    call FT.WriteDL                 ; передать список по SPI в RAM_DL FT812
+    FT_WR_REG8 FT_REG_DLSWAP,FT_DLSWAP_FRAME   ; показать его с начала следующего кадра
+    call hudAccount                 ; замер: T4, максимумы, клавиша D
     jp loop
+
+; Обработчик прерывания кадра: только будит HALT в FT_DELAY во время запуска.
+; ei снова разрешает прерывания, reti — возврат из обработчика.
 frameIrq:
     ei
     reti
+; Список отображения «чёрный экран»:
+;   #26000007 — CLEAR(1,1,1): очистить буферы цвета, трафарета (stencil) и
+;               меток (tag) — биты 2, 1, 0; цвет очистки после сброса чёрный
+;   0         — DISPLAY: конец списка
 black: dd #26000007,0
+; Буфер списка отображения в памяти Z80: render собирает его здесь с #4200,
+; потом список целиком уходит в FT812.
 dl equ #4200
-    include "input.asm"
-    include "game.asm"
-    include "sound.asm"
-    include "gs.asm"
-    include "render.asm"
-    include "hud.asm"
+; Остальные части игры. Всё это код и данные, которые лежат после #5000.
+    include "input.asm"             ; клавиатура PS/2, клавиатура Спектрума, Kempston
+    include "game.asm"              ; логика игры, сцены, диалоги, инвентарь
+    include "sound.asm"             ; музыка (AY, TurboSound, FM) и эффекты
+    include "gs.asm"                ; драйвер General Sound
+    include "render.asm"            ; построение списка отображения
+    include "hud.asm"               ; оверлей замера и надпись звуковой схемы
 CodeEnd:
+; display печатает при сборке адрес конца кода (/h — шестнадцатерично).
+; assert останавливает сборку, если код залез в #8000, где уже другое окно.
     display "End of code: ",/h,CodeEnd
     assert CodeEnd <= #8000
-    savebin "Build/core.bin",#5000,CodeEnd-#5000
+    savebin "Build/core.bin",#5000,CodeEnd-#5000    ; код: страница #05 с адреса #5000
+; Данные окна #8000 (страница #06): карты двух уровней BU2 и куски списков
+; отображения, созданные сборкой (Build/video.inc).
     org #8000
 maps:
     incbin "../assets/maps/BU2_L0.bin"
@@ -125,12 +260,14 @@ maps:
     include "../Build/video.inc"
 DataEnd:
     display "End of data: ",/h,DataEnd
-    assert DataEnd <= #c000
-    savebin "Build/data.bin",#8000,DataEnd-#8000
+    assert DataEnd <= #c000         ; данные должны уместиться в окно #8000–#BFFF
+    savebin "Build/data.bin",#8000,DataEnd-#8000    ; страница #06
+; Данные окна #0000 (страница #00) с адреса #0800: мир игры и куски списков
+; для интерфейса (тоже создаются сборкой).
     org #0800
     include "../Build/world.inc"
     include "../Build/video_ui.inc"
 WorldEnd:
     display "End of world: ",/h,WorldEnd
-    assert WorldEnd <= #4000
-    savebin "Build/world.bin",#0800,WorldEnd-#0800
+    assert WorldEnd <= #4000        ; мир должен уместиться в окно #0000–#3FFF
+    savebin "Build/world.bin",#0800,WorldEnd-#0800  ; страница #00 с адреса #0800

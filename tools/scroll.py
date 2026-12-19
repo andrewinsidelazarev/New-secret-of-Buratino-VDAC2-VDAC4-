@@ -97,7 +97,7 @@ def measure_walk(folder, out):
 
 
 if __name__ == '__main__':
-    digest = hashlib.sha256(Path('Build/Buratino.spg').read_bytes()).hexdigest()
+    digest = hashlib.sha256(Path('Build/Buratino_VDAC2_4.spg').read_bytes()).hexdigest()
     for lang in ['ru','en']:
         out = Path('Build/frames/android_R8')/lang
         if json.loads((out/'comparison.json').read_text())['spg_sha256'] != digest:

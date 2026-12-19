@@ -436,6 +436,10 @@ def build():
     ink[:,:,:3]=0
     addr=struct.unpack_from('<I',alloc(Image.fromarray(ink),False))[0]&0x3fffff
     fragments['InkDL']=bitmap(addr,8,8)+size(16,16)+scale(64)
+    # The ZX Spectrum 48K ROM font (#3D00..#3FFF, 96 characters from the space),
+    # for the label of the sound scheme in the top right corner.
+    addr=struct.unpack_from('<I',alloc(load('fonts','zx48_rom_font'),False))[0]&0x3fffff
+    fragments['RomFontDL']=bitmap(addr,8,8)+size(16,16)+scale(64)
     assert len(colors) <= 256, len(colors)
     for (fmt,c), i in colors.items():
         struct.pack_into('<H', ram, i * 2, c)

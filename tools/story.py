@@ -32,12 +32,33 @@ def links():
     return graph
 
 
+# (street, column, direction 1 right / 2 left / 4 down / 8 up): flag. The way is
+# shut until the flag is set; with CLOSES added it is shut once the flag is set.
+# nav is worked out once from the map as it is at the start, while the quest
+# changes tiles as it goes (changes below), so a tile that opens or closes a
+# way needs a gate here.
+CLOSES = 128
 gates = {
     (1, 35, 8): 10, (0, 52, 4): 42, (3, 7, 8): 36, (15, 23, 8): 10,
     (5, 56, 8): 51, (12, 20, 8): 37, (10, 22, 4): 47, (23, 58, 1): 56,
     (16, 38, 8): 50, (16, 46, 8): 50, (23, 42, 8): 52, (7, 42, 4): 52, (24, 55, 8): 52,
     (23, 13, 8): 36, (20, 20, 8): 36, (20, 27, 8): 36, (5, 59, 4): 36,
+    # Two STOP barriers (tile 48) on street 7 at columns 18 and 24, from both
+    # sides: flag 52 (Pierrot's disk) replaces them by a mushroom and grass.
+    (7, 17, 1): 52, (7, 19, 2): 52, (7, 23, 1): 52, (7, 25, 2): 52,
+    # Flag 54 (Alice opens Pierrot's cell) walls up the foot of the ladder on
+    # street 16, column 52, and lights a fire there: no way up any more.
+    (16, 52, 8): 54 + CLOSES,
 }
+
+
+def gate_open(key, has):
+    """Is the way key = (street, column, direction) open? has(flag) says
+    whether a flag is set. Without a gate it is open."""
+    flag = gates.get(key)
+    if flag is None:
+        return True
+    return bool(has(flag & 127)) != bool(flag & CLOSES)
 
 events = []
 for s in Path('assets/text/quest.txt').read_text(encoding="utf-8-sig").splitlines():
@@ -472,7 +493,7 @@ def plan():
             if u in options:
                 break
             for key, v in g[u].items():
-                if v in seen or gates.get((*u, key), 11) not in flags:
+                if v in seen or not gate_open((*u, key), flags.__contains__):
                     continue
                 seen[v] = seen[u] + [key]
                 q.append(v)

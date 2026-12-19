@@ -1,79 +1,169 @@
-; General Sound (of a ZX-MultiSound, a NeoGS, the classic card): the five
-; effects as samples. Detection, the upload and every port access follow
-; Zuma's driver, which works on the MultiSound: a command is done when bit 0
-; of #BB clears; a data byte may be written when bit 7 of #BB is clear.
-GsData equ #00b3
-GsCmd equ #00bb
-GsTimeout equ #ffff
-GsVolume equ #40
-GsZero equ #80              ; an unsigned sample at rest
+; ============================================================================
+; gs.asm — драйвер General Sound: загрузка пяти эффектов-сэмплов и их запуск
+; ============================================================================
+;
+; Что это такое. General Sound (дальше GS) — звуковая карта со своим
+; процессором Z80 и своей памятью. Она бывает отдельной платой (классическая
+; карта), а также входит в ZX-MultiSound и в NeoGS. При запуске игры мы один
+; раз загружаем в память карты пять звуковых эффектов в виде сэмплов
+; (оцифрованного звука: 8 бит на отсчёт, 22 050 отсчётов в секунду). Потом
+; достаточно сказать карте «сыграй эффект N» — звук она проигрывает сама, а
+; процессор игры в это время свободен.
+;
+; Обнаружение, загрузка и каждое обращение к портам повторяют драйвер игры
+; Zuma, который работает на ZX-MultiSound.
+;
+; Связь с другими файлами:
+;   sound.asm — soundInit вызывает gsInit (есть ли карта; если есть —
+;               загрузить эффекты). playSfx при найденной карте только кладёт
+;               номер эффекта в gsRequest, а подпрограмма sound на ближайшем
+;               тике вызывает gsPlay.
+;   Build/gsfx.inc   (делает tools/effects.py) — GsFxCount (число эффектов) и
+;               таблица gsFxTable: длина каждого сэмпла и его нота.
+;   Build/layout.inc (делает tools/assemble.py) — GsBase, номер первой
+;               страницы памяти, где лежат сэмплы (#B1–#B9, см. README,
+;               раздел «Банки памяти»).
+;
+; Порты GS. Адреса 8-битные, поэтому в BC старший байт B = #00:
+;   #BB, запись — регистр команд: сюда пишется код команды;
+;   #BB, чтение — регистр состояния:
+;       бит 0 — команда выполнена, когда этот бит сбросился в 0;
+;       бит 7 — байт данных можно писать, только когда этот бит = 0
+;               (пока он = 1, карта ещё не забрала прошлый байт);
+;   #B3, запись — байт данных для карты (параметр команды или байт сэмпла);
+;   #B3, чтение — байт, который вернула карта (здесь — номер нового эффекта).
+;
+; Команды GS, которые здесь используются:
+;   #F3          сброс карты;
+;   #2B          общая громкость эффектов;
+;   #38          новый эффект из беззнакового сэмпла; карта возвращает в #B3
+;                его номер — «хэндл», по нему к эффекту обращаются потом;
+;   #2E          сделать текущим эффект, хэндл которого лежит в порту данных;
+;   #40 #41 #45 #46 #47
+;                параметры текущего эффекта: нота, громкость, приоритет,
+;                первый канал, последний канал;
+;   #D1, #D2     открыть / закрыть поток: байты данных между ними — это сам
+;                сэмпл текущего эффекта;
+;   #98–#9B      сыграть эффект в канале 0–3 с нотой и громкостью.
+; Параметр команды пишется в порт данных #B3 ДО самой команды. У команды
+; запуска #98–#9B хэндл идёт до команды, а нота и громкость — после неё.
+;
+; Флаг переноса CF как ответ. Все подпрограммы здесь сообщают об успехе
+; флагом переноса: CF = 1 — получилось, CF = 0 — карта не ответила. Тот, кто
+; вызвал, проверяет его командой `ret nc` или `jr nc` («выйти / перейти, если
+; переноса нет»). Флаг ставит команда `scf` (Set Carry Flag), а сбрасывает
+; `or a`: OR регистра A с самим собой не меняет A, но всегда очищает CF.
+; ============================================================================
 
-; CF = 1: the card answered and holds the effects.
+GsData equ #00b3            ; порт данных (в BC: B = #00, C = #B3)
+GsCmd equ #00bb             ; порт команд (запись) и состояния (чтение)
+; Сколько раз опрашивать порт, прежде чем решить, что карты нет. Один проход
+; цикла ожидания — около 49 тактов, 65 535 проходов — около 3,2 млн тактов,
+; то есть примерно четверть секунды на 14 МГц.
+GsTimeout equ #ffff
+GsVolume equ #40            ; громкость: у GS шкала 0..#40, #40 = 64 — полная
+GsZero equ #80              ; беззнаковый сэмпл в покое: середина шкалы 0..#FF, тишина
+
+; ----------------------------------------------------------------------------
+; gsInit — найти General Sound и загрузить в неё все эффекты.
+; Вызывает: soundInit (sound.asm), один раз при запуске игры.
+; Вход:  нет.
+; Выход: CF = 1 — карта ответила и хранит эффекты;
+;        CF = 0 — карты нет (или она замолчала во время загрузки).
+; Портит: A, BC, DE, HL, IX, флаги; включает в окно #C000 страницы сэмплов.
+; Способ из Zuma: послать команду сброса #F3 и ждать, когда в порту #BB
+; сбросится бит 0. Шина без карты этот бит не сбрасывает никогда, и gsCommand
+; по тайм-ауту вернёт CF = 0.
+; ----------------------------------------------------------------------------
 gsInit:
-    ld a,#f3                ; reset. A bus without the card never clears bit 0.
+    ld a,#f3                ; сброс. Шина без карты никогда не сбросит бит 0.
     call gsCommand
-    ret nc
+    ret nc                  ; CF = 0: карты нет, выходим с тем же CF = 0
     ld a,GsVolume
-    call gsData
+    call gsData             ; сначала параметр — в порт данных...
     ret nc
-    ld a,#2b                ; master volume of the effects
+    ld a,#2b                ; ...потом команда: общая громкость эффектов
     call gsCommand
     ret nc
+    ; Сэмплы лежат в памяти компьютера подряд, начиная со страницы GsBase.
+    ; Включаем её в окно #C000–#FFFF: номер страницы пишется в порт TS-Conf
+    ; PAGE3 (#13AF). Адрес порта 16-битный, поэтому он лежит в BC, а команда
+    ; out (c),a выставляет на шину адреса весь BC.
     ld a,GsBase
     ld (gsPage),a
     ld bc,PAGE3
     out (c),a
     ld hl,#c000
-    ld (gsPtr),hl
-    xor a
+    ld (gsPtr),hl           ; первый сэмпл — с начала этой страницы
+    xor a                   ; A = 0 (короче и быстрее, чем ld a,0)
     ld (gsIndex),a
 .fx:
+    ; Цикл по эффектам: gsIndex = 0, 1, ... GsFxCount-1.
     call gsLoad
-    ret nc
+    ret nc                  ; карта замолчала — выходим с CF = 0
     ld hl,gsIndex
-    inc (hl)
+    inc (hl)                ; inc (hl) увеличивает байт в памяти по адресу HL
     ld a,(hl)
     cp GsFxCount
-    jr c,.fx
-    scf
+    jr c,.fx                ; CF = 1, пока gsIndex < GsFxCount
+    scf                     ; все эффекты загружены: CF = 1
     ret
 
-; Upload effect (gsIndex) from the sample pages; they follow one another.
+; ----------------------------------------------------------------------------
+; gsLoad — загрузить в карту один эффект с номером gsIndex.
+; Вызывает: gsInit, по разу на каждый эффект.
+; Вход:  gsIndex — номер эффекта (0..GsFxCount-1); gsPage и gsPtr — страница
+;        и адрес в окне #C000–#FFFF, где начинается его сэмпл; эта страница
+;        уже включена в PAGE3. Сэмплы эффектов идут друг за другом (страницы
+;        тоже подряд), поэтому после загрузки gsPage и gsPtr указывают уже на
+;        начало следующего сэмпла.
+; Выход: CF = 1 — загружен, CF = 0 — карта не ответила;
+;        gsHandles[gsIndex] — хэндл, который карта дала этому эффекту.
+; Портит: A, BC, DE, HL, IX, флаги.
+; ----------------------------------------------------------------------------
 gsLoad:
-    ld a,#38                ; new effect, unsigned sample. Its handle comes back in #B3.
+    ld a,#38                ; новый эффект, беззнаковый сэмпл. Его хэндл карта вернёт в #B3.
     call gsCommand
     ret nc
     ld bc,GsData
-    in a,(c)
+    in a,(c)                ; A = хэндл нового эффекта (читаем порт #B3)
+    ; gsHandles[gsIndex] = A. Адрес элемента = начало массива + номер. Номер
+    ; кладём в DE (D = 0), потому что прибавить к HL можно только пару
+    ; регистров.
     ld hl,gsIndex
     ld e,(hl)
     ld d,0
     ld hl,gsHandles
     add hl,de
     ld (hl),a
-    call gsData
+    call gsData             ; хэндл — параметром в порт данных...
     ret nc
-    ld a,#2e                ; the handle becomes the current effect
+    ld a,#2e                ; ...и этот эффект становится текущим
     call gsCommand
     ret nc
-    ; The effect's own note, volume, priority and channel range reach the
-    ; DAC when the effect starts, each as a spike of (value - #80). Measured
-    ; in Unreal-NG, which runs the card's firmware 1.05b: with the note, #40,
-    ; #C0 and #FF there (as Zuma sets them) every effect began with a
-    ; full-scale click; with #80, the zero level, there is none. gsPlay gives
-    ; the note and the volume in the play command instead.
-    ld de,gsParams
+    ; Собственные параметры эффекта — нота, громкость, приоритет и диапазон
+    ; каналов — в момент его запуска попадают на ЦАП карты, каждый в виде
+    ; выброса величиной (значение − #80). Измерено в Unreal-NG, который
+    ; выполняет прошивку карты версии 1.05b: с нотой, #40, #C0 и #FF в этих
+    ; параметрах (так их ставит Zuma) каждый эффект начинался со щелчка на
+    ; полную шкалу; с #80, уровнем нуля, щелчка нет. Поэтому здесь все пять
+    ; параметров = #80, а ноту и громкость gsPlay передаёт прямо в команде
+    ; запуска. (На железе это не проверено — см. README.)
+    ld de,gsParams          ; DE идёт по таблице команд-параметров
 .param:
     ld a,GsZero
-    call gsData
+    call gsData             ; значение параметра: #80
     ret nc
     ld a,(de)
-    call gsCommand
+    call gsCommand          ; команда: какой это параметр (#40, #41, #45, #46, #47)
     ret nc
     inc de
     ld a,e
-    cp low gsParamsEnd
-    jr nz,.param
+    cp low gsParamsEnd      ; конец таблицы? Сравниваем только младший байт адреса:
+    jr nz,.param            ; для таблицы короче 256 байт этого достаточно
+    ; IX = gsFxTable + 3 * gsIndex: в таблице на эффект 3 байта (dw длина в
+    ; блоках по 256 байт, db нота). Умножение на 3: add a,a даёт 2A, а ещё
+    ; add a,e (E = A) — 3A.
     ld a,(gsIndex)
     ld e,a
     add a,a
@@ -82,154 +172,195 @@ gsLoad:
     ld d,0
     ld ix,gsFxTable
     add ix,de
-    ld a,#d1                ; open the stream
+    ld a,#d1                ; открыть поток
     call gsCommand
     ret nc
     ld e,(ix+0)
-    ld d,(ix+1)             ; DE = blocks of 256 bytes
+    ld d,(ix+1)             ; DE = длина сэмпла в блоках по 256 байт
     ld hl,(gsPtr)
+    ; Передаём сэмпл блоками по 256 байт. Внутренний цикл начинается с B = 0:
+    ; djnz сначала уменьшает B (0 - 1 = 255) и выходит, только когда B снова
+    ; станет 0, — значит, проходов ровно 256.
 .block:
     ld b,0
 .byte:
     ld a,(hl)
     inc hl
-    push bc
-    call gsData
-    pop bc
+    push bc                 ; gsData портит BC, а в B наш счётчик байтов:
+    call gsData             ; сохраняем его в стеке на время вызова
+    pop bc                  ; (pop не трогает флаги, CF от gsData цел)
     jr nc,.broken
     djnz .byte
+    ; Блок отправлен. Страница — 16 КБ, это ровно 64 блока, поэтому конец
+    ; страницы всегда совпадает с концом блока и проверяется только здесь.
+    ; Пока HL внутри окна #C000–#FFFF, бит 7 у H равен 1; после #FFFF команда
+    ; inc hl даёт #0000, и бит 7 становится 0.
     bit 7,h
-    jr nz,.same             ; H wrapped to 0: the page is sent
+    jr nz,.same             ; бит 7 = 1 — та же страница; иначе H перешёл через 0: страница отправлена
     ld hl,gsPage
-    inc (hl)
+    inc (hl)                ; следующая страница сэмплов...
     ld a,(hl)
     ld bc,PAGE3
-    out (c),a
+    out (c),a               ; ...включаем её в окно #C000
     ld hl,#c000
 .same:
-    dec de
+    dec de                  ; ещё один блок готов
     ld a,d
-    or e
-    jr nz,.block
-    ld (gsPtr),hl
-    ld a,#d2                ; close the stream
-    jp gsCommand
+    or e                    ; DE = 0? Команда dec de флаги не меняет, поэтому
+    jr nz,.block            ; проверяем так: D OR E = 0 только при DE = 0
+    ld (gsPtr),hl           ; отсюда начнётся сэмпл следующего эффекта
+    ld a,#d2                ; закрыть поток
+    jp gsCommand            ; jp вместо call + ret («хвостовой вызов»): gsCommand
+                            ; сама вернётся к тому, кто вызвал gsLoad, со своим CF
 .broken:
+    ; Карта перестала принимать данные: закрываем поток и выходим с CF = 0.
     ld a,#d2
     call gsCommand
-    or a
+    or a                    ; CF = 0: ошибка
     ret
 
-; A = effect 1..5 (gsRequest). An effect plays in a left and a right channel
-; at once, as in Zuma; the next effect takes the other pair, so two effects
-; can sound together.
+; ----------------------------------------------------------------------------
+; gsPlay — сыграть эффект в General Sound.
+; Вызывает: sound (sound.asm), когда gsRequest не 0, то есть когда playSfx
+; заказала эффект.
+; Вход:  A = номер эффекта 1..5 (значение gsRequest): 1 — подбор предмета,
+;        2 — щелчок интерфейса, 3 — «заперто», 4 — ранение или гибель,
+;        5 — фанфары победы.
+; Выход: gsRequest = 0. Если карта не ответила, gsLost = 1, и больше эффекты
+;        в неё не посылаются: ждать её снова незачем (каждое ожидание — до
+;        четверти секунды).
+; Портит: A, BC, DE, HL, флаги.
+; Эффект играет сразу в левом и правом канале, как в Zuma; следующий эффект
+; берёт другую пару каналов, поэтому два эффекта могут звучать вместе.
+; Каналы GS — 0..3, пара — это каналы N и N + 2, где N = 0 или 1.
+; ----------------------------------------------------------------------------
 gsPlay:
-    dec a
+    dec a                   ; номера 1..5 -> индексы 0..4
     ld e,a
-    ld d,0
+    ld d,0                  ; DE = индекс эффекта
     xor a
-    ld (gsRequest),a
+    ld (gsRequest),a        ; заказ принят
     ld a,(gsLost)
-    or a
-    ret nz
+    or a                    ; or a: проверка A на ноль (флаг Z), сам A не меняется
+    ret nz                  ; карта уже пропала — тихо выходим
     ld hl,gsHandles
     add hl,de
     ld a,(hl)
-    ld (gsHandle),a
+    ld (gsHandle),a         ; хэндл, который карта дала эффекту при загрузке
     ld a,e
     add a,a
     add a,e
-    ld e,a
-    ld hl,gsFxTable+2
+    ld e,a                  ; E = 3 * индекс: строки gsFxTable по 3 байта
+    ld hl,gsFxTable+2       ; +2: нота — третий байт строки, после dw длины
     add hl,de
     ld a,(hl)
     ld (gsNote),a
     ld a,(gsChannel)
-    xor 1
+    xor 1                   ; каналы 0 и 1 по очереди: 1, 0, 1, 0...
     ld (gsChannel),a
-    call .one
+    call .one               ; первый раз — в канале N (0 или 1)
     ld a,(gsChannel)
-    add a,2
+    add a,2                 ; второй раз — в канале N + 2. Здесь нет call:
+                            ; выполнение проваливается в .one, и её ret вернёт
+                            ; нас прямо к тому, кто вызвал gsPlay
 .one:
-    push af
+    ; Одна команда запуска. Вход: A = канал GS (0..3).
+    push af                 ; сохраняем номер канала
     ld a,(gsHandle)
-    call gsData
-    pop bc
+    call gsData             ; какой эффект играть: хэндл — в порт данных
+    pop bc                  ; B = сохранённый A (канал). Берём в BC, а не в AF:
+                            ; pop af затёр бы флаг CF, который вернула gsData
     jr nc,.lost
     ld a,b
-    add a,#98               ; play in channel B with a note and a volume
+    add a,#98               ; сыграть в канале B с нотой и громкостью (#98–#9B)
     call gsCommand
     jr nc,.lost
     ld a,(gsNote)
-    call gsData
+    call gsData             ; нота из gsFxTable (tools/effects.py ставит 65 = 22 050 Гц)
     jr nc,.lost
     ld a,GsVolume
-    call gsData
-    ret c
+    call gsData             ; громкость
+    ret c                   ; всё принято
 .lost:
-    ld a,1                  ; the card stopped answering: do not wait for it again
+    ld a,1                  ; карта перестала отвечать: больше её не ждём
     ld (gsLost),a
     ret
 
-; A = command. CF = 1 when the card took it. Changes BC, HL.
+; ----------------------------------------------------------------------------
+; gsCommand — послать карте команду и дождаться её выполнения.
+; Вход:  A = код команды.
+; Выход: CF = 1 — карта взяла команду (бит 0 порта #BB сбросился);
+;        CF = 0 — не дождались за GsTimeout опросов.
+; Портит: A, BC, HL, флаги. DE не трогает.
+; ----------------------------------------------------------------------------
 gsCommand:
     ld bc,GsCmd
-    out (c),a
-    ld hl,GsTimeout
+    out (c),a               ; код команды -> порт #BB
+    ld hl,GsTimeout         ; HL — сколько опросов осталось
 .wait:
-    in a,(c)
-    rrca
-    jr nc,.done
+    in a,(c)                ; A = регистр состояния (порт #BB)
+    rrca                    ; сдвиг вправо по кругу: бит 0 попадает во флаг CF
+    jr nc,.done             ; бит 0 = 0 — команда выполнена
     dec hl
     ld a,h
-    or l
+    or l                    ; HL = 0? (dec hl флаг Z не ставит, проверяем H OR L)
     jr nz,.wait
-    or a
+    or a                    ; время вышло: CF = 0
     ret
 .done:
-    scf
+    scf                     ; CF = 1: успех
     ret
 
-; A = data byte. CF = 1 when written. Changes BC.
-; The real card loses the byte when it is written before the wait (Zuma).
+; ----------------------------------------------------------------------------
+; gsData — передать карте байт данных (параметр команды или байт сэмпла).
+; Вход:  A = байт.
+; Выход: CF = 1 — байт записан (A — тот же байт);
+;        CF = 0 — за GsTimeout опросов карта не освободила порт данных (A = 0).
+; Портит: BC, флаги; HL и DE сохраняет (push/pop).
+; Сначала ждём, пока бит 7 порта #BB станет 0, и только потом пишем:
+; настоящая карта теряет байт, записанный до этого ожидания (так в Zuma).
+; ----------------------------------------------------------------------------
 gsData:
-    push hl
-    push de
-    ld e,a
+    push hl                 ; HL и DE нужны внутри, а вызывающему они нужны
+    push de                 ; целыми: сохраняем их в стеке
+    ld e,a                  ; байт держим в E: A нужен для чтения порта
     ld bc,GsCmd
     ld hl,GsTimeout
 .wait:
-    in a,(c)
-    rlca
-    jr nc,.ready
+    in a,(c)                ; A = регистр состояния (порт #BB)
+    rlca                    ; сдвиг влево по кругу: бит 7 попадает во флаг CF
+    jr nc,.ready            ; бит 7 = 0 — можно писать
     dec hl
     ld a,h
     or l
     jr nz,.wait
-    pop de
-    pop hl
-    or a
+    pop de                  ; время вышло. Из стека берём в обратном порядке:
+    pop hl                  ; что положили последним, то и снимаем первым
+    or a                    ; CF = 0
     ret
 .ready:
     ld a,e
     ld bc,GsData
-    out (c),a
+    out (c),a               ; байт -> порт данных #B3
     pop de
     pop hl
-    scf
+    scf                     ; CF = 1
     ret
 
-; Commands that set the current effect's note, volume, priority, first and last channel.
+; Команды, которые задают параметры текущего эффекта: нота, громкость,
+; приоритет, первый и последний канал. gsLoad посылает каждой значение GsZero.
 gsParams:
     db #40,#41,#45,#46,#47
 gsParamsEnd:
+; GsFxCount и таблица gsFxTable: на каждый эффект «dw длина в блоках по 256
+; байт : db нота General Sound». Файл делает tools/effects.py.
     include "../Build/gsfx.inc"
-gsHandles: ds GsFxCount
-gsPage: db 0
-gsPtr: dw 0
-gsIndex: db 0
-gsRequest: db 0
-gsHandle: db 0
-gsNote: db 0
-gsChannel: db 0
-gsLost: db 0
+gsHandles: ds GsFxCount     ; хэндлы эффектов, выданные картой (по байту на эффект)
+gsPage: db 0                ; страница памяти, где сейчас идёт загрузка сэмплов
+gsPtr: dw 0                 ; адрес этого места в окне #C000–#FFFF
+gsIndex: db 0               ; номер загружаемого эффекта (gsInit, gsLoad)
+gsRequest: db 0             ; эффект, заказанный playSfx (1..5); 0 — заказа нет
+gsHandle: db 0              ; хэндл эффекта, который сейчас запускает gsPlay
+gsNote: db 0                ; нота этого эффекта
+gsChannel: db 0             ; N последнего эффекта (0 или 1); его пара — каналы N и N + 2
+gsLost: db 0                ; 1 = карта перестала отвечать, эффекты в неё больше не шлём

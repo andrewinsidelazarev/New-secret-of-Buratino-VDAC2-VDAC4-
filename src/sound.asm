@@ -1,64 +1,275 @@
-; Sound, one tick per 1344 x 806 display refresh.
+; ============================================================================
+; sound.asm — музыка и звуковые эффекты
+; ============================================================================
 ;
-; Two cards are looked for at the start, each on its own:
-; - two YM2203 on the AY ports (a ZX-MultiSound, a TurboSound FM), the way
-;   Wild Commander's player finds them. With them the eight xDeviruchi tracks
-;   play as FM; the barrel organ and the tape sound have no FM arrangement
-;   and play on the same chips as on AY.
-; - General Sound, the way Zuma finds it: it answers its reset command. With
-;   it the effects are samples in General Sound.
-; Without YM2203 the music plays on TurboSound, two AY:
-; Chip 0 (#FF): A/B/C = Lead, Counter-melody, Bass.
-; Chip 1 (#FE): A/B = Harmony voices, C = Crisp noise percussion & dedicated SFX.
-; Without General Sound the effects play on channel C of chip 1. An FM track
-; leaves that channel free: its drums are on the other chip.
-FmTracks equ 8
-; A YM2203 needs time after each port write. 12 x DJNZ at 14 MHz is the delay
-; of R-Type's player, which plays on the same card.
+; Один «тик» звука — на каждое обновление экрана. Кадр 1024×768 с полным
+; растром 1344 × 806 точек при частоте точек 64 МГц обновляется
+; 64 000 000 / (1344 × 806) ≈ 59,08 раза в секунду.
+;
+; Кто что вызывает:
+;   main.asm — soundInit один раз при запуске, до первого тика; sound —
+;              один раз за кадр в главном цикле;
+;   game.asm — пишет номер нужного трека в переменную track и вызывает
+;              playSfx, чтобы сыграть эффект;
+;   hud.asm  — рисует на титульном экране название найденной звуковой схемы
+;              (schemeName, schemeX) и показывает четыре буквы hudSound в
+;              замере по клавише D;
+;   gs.asm   — драйвер General Sound: отсюда вызываются gsInit и gsPlay.
+; Что готовит сборка (папка Build):
+;   layout.inc  — номера страниц памяти: MusicBase, MusicOneBase, FmPage0..7;
+;   effects.inc — эффекты для AY (sfxPickup ... sfxWin);
+;   сами потоки музыки лежат в страницах ОЗУ по 16 КБ (README, «Банки
+;   памяти»): #50–#63 — для двух AY, #80–#B0 — FM, #BA–#CD — для одного AY.
+;
+; Номера треков (переменная track): 0..7 — восемь треков xDeviruchi (файлы
+; 01, 07, 05, 08, 03, 06, 10, 02 по порядку), 8 — шарманка Папы Карло,
+; 9 — звук загрузки с ленты.
+;
+; ---- Какие карты ищутся при запуске -----------------------------------------
+; Две карты, каждая отдельно:
+; - два YM2203 на портах AY (ZX-MultiSound, TurboSound FM) — тем же способом,
+;   что и проигрыватель Wild Commander. С ними восемь треков xDeviruchi
+;   играют как FM; у шарманки и звука ленты FM-аранжировки нет, и они играют
+;   на тех же чипах так же, как на AY (через SSG-часть YM2203 — встроенный в
+;   него AY);
+; - General Sound — тем же способом, что в Zuma: карта отвечает на свою
+;   команду сброса. С ней эффекты — сэмплы в General Sound.
+; Без YM2203 музыка играет на TurboSound, двух AY:
+;   чип 0 (выбор #FF): каналы A/B/C — мелодия, подголосок, бас;
+;   чип 1 (выбор #FE): A/B — голоса гармонии, C — звонкие шумовые ударные
+;                      и отдельный канал для эффектов.
+; Без General Sound эффекты играют на канале C чипа 1. FM-трек этот канал
+; оставляет свободным: его ударные — на другом чипе.
+; Машина с одним AY (без TurboSound; это находит ayDetect) играет
+; трёхголосные потоки, сделанные для неё (MusicOneBase): каналы A, B и C.
+; Удар барабана тоже играет на канале C. Проигрыватель здесь ничего не
+; проверяет: сборка (tools/music.py) делает поток так, что голос C на время
+; каждого удара молчит. Эффект занимает канал C на время и потом отдаёт его
+; обратно музыке (.giveBack).
+;
+; ---- Порты AY и YM2203 ------------------------------------------------------
+;   #FFFD, запись — номер регистра или код выбора чипа (см. ниже);
+;   #FFFD, чтение — значение выбранного регистра AY (YM2203 после выбора для
+;                   FM отдаёт свой статус);
+;   #BFFD, запись — значение для выбранного регистра.
+; Адреса этих портов 16-битные. Команда `out (n),a` подставила бы в старший
+; байт адреса содержимое A, поэтому здесь всегда `ld bc,#fffd` и `out (c),a`
+; (или `in a,(c)`): на шину адреса уходит весь BC. Чтобы перейти от #FFFD к
+; #BFFD, достаточно поменять один B (`ld b,#bf`) — C = #FD остаётся.
+;
+; Коды выбора чипа (пишутся в #FFFD вместо номера регистра):
+;   #FF — чип 0 (первый AY), #FE — чип 1 (второй AY) — так у TurboSound;
+;   #F8, #F9 — те же два чипа, но с включённой FM-частью (TurboSound FM).
+; Младший бит кода выбирает чип: 0 — тот, что #FE, 1 — тот, что #FF. Значит,
+; #F8 — это чип #FE, а #F9 — чип #FF. В FM-потоке (#C0/#C1) и в комментариях
+; к FM ниже чип #F8 назван «первым YM2203», а #F9 — «вторым»: это нумерация
+; FM-потока, а не TurboSound. Бит 2: у #F8/#F9 он 0, и FM-часть чипа
+; включена; у #FF/#FE он 1, поэтому AY-трек оставляет FM-часть выключенной.
+; Одиночный AY коды #FE/#FF за номер регистра не принимает: он лишь
+; «отключается» до следующего номера регистра (0..15), и следующая запись
+; снова попадает в него.
+;
+; ---- Регистры AY-3-8910 (0..13) ---------------------------------------------
+;   0,1    — период тона канала A: младшие 8 бит и старшие 4 бита;
+;   2,3    — то же для канала B;  4,5 — для канала C;
+;   6      — период шума (0..31);
+;   7      — микшер: биты 0–2 = 1 выключают тон A/B/C, биты 3–5 = 1
+;            выключают шум A/B/C; биты 6–7 управляют портами ввода-вывода AY.
+;            #F8 — тоны на всех трёх каналах, шума нет;
+;            #DC — тоны A и B, на канале C только шум;
+;            #FC — тоны A и B, канал C молчит; #3F — всё выключено;
+;   8,9,10 — громкость каналов A, B, C (0..15, шаг около 3 дБ);
+;   11–13  — огибающая (здесь не используется).
+; Чем больше период, тем ниже звук: частота = 1 750 000 / (16 × период) Гц
+; при такте AY 1,75 МГц. У YM2203 регистры 0..13 — это его SSG-часть (тот
+; же AY внутри), а регистры FM-части начинаются выше (#21 и дальше).
+;
+; ---- Поток AY (tools/music.py; docs/music_conversion.txt, раздел 4.6) -------
+; Один тик за обновление экрана, до двух страниц по 16 КБ на трек.
+; Первый байт тика:
+;   #FF        — конец трека, дальше снова с начала;
+;   #80..#FE   — (байт & #7F) тиков подряд без изменений, считая тот, в
+;                котором прочитан этот байт;
+;   #00..#7F   — тик с изменениями, байт — маска:
+;     биты 0–4 — какие голоса меняются: 0–2 — чип 0, каналы A/B/C; 3–4 —
+;                чип 1, каналы A/B. Дальше по порядку данные каждого такого
+;                голоса: один байт 0..15 — только громкость, или два байта
+;                (громкость << 12) | период, старший байт первым;
+;     бит 5    — удар хай-хэта на канале C чипа 1 (период шума 4);
+;     бит 6    — удар малого барабана / бочки там же (период шума 14).
+; Поток для одного AY того же формата, только голоса 3 и 4 в нём не
+; упоминаются никогда.
+;
+; ---- Поток FM (tools/fm_music.py; docs/music_conversion.txt, раздел 7) ------
+; Build/fmN.bin, порезан на страницы по 16 КБ:
+;   #00..#BF   — номер регистра; следующий байт — его значение, для
+;                выбранного чипа;
+;   #C0, #C1   — выбрать первый / второй чип;
+;   #D0..#FD   — конец тика, затем ещё (байт − #D0) тиков без записей;
+;   #FE        — поток продолжается с начала следующей страницы;
+;   #FF        — конец трека: снова с его первого тика.
+; Тик никогда не пересекает страницу, поэтому внутри тика проигрыватель конец
+; страницы не проверяет. Тик с записями начинается с выбора чипа.
+;
+; ---- Эффекты на AY (tools/effects.py; docs/music_conversion.txt, 9.1) -------
+; На каждый тик одно слово dw: (громкость << 12) | период; слово 0 — конец
+; эффекта. Период меньше 32 (старшие 4 бита периода = 0, младший байт < 32)
+; — это период шума (регистр 6, микшер #DC), иначе — тон (регистры 4–5,
+; микшер #F8). Громкость идёт в регистр 10. Эффект занимает один канал C.
+;
+; ---- Страницы памяти --------------------------------------------------------
+; Потоки не помещаются в 64 КБ адресов Z80 и лежат в страницах ОЗУ по 16 КБ.
+; Нужная страница включается в окно #C000–#FFFF записью её номера в порт
+; TS-Conf PAGE3 (#13AF): ld a,номер / ld bc,PAGE3 / out (c),a. После этого
+; её байты читаются обычными командами по адресам #C000..#FFFF. Указатель
+; потока musicPtr всегда лежит в этом окне.
+;
+; ---- Приёмы Z80, которые встречаются ниже -----------------------------------
+;   or a      — OR A с самим собой: A не меняется, флаг Z = 1, если A = 0, а
+;               флаг переноса CF всегда сбрасывается. Так проверяют «A = 0?» и
+;               готовят sbc hl,de (вычитание с учётом CF).
+;   xor a     — A = 0 (короче и быстрее, чем ld a,0).
+;   ld        — флаги не меняет: можно проверить условие, потом загрузить
+;               регистр и только после этого перейти по старому флагу.
+;   CF как ответ подпрограммы: CF = 1 — «да» (его ставит scf), CF = 0 — «нет»;
+;               вызывающий проверяет jr c / jr nc.
+;   djnz      — B = B − 1 и переход, если B ≠ 0. Пустой цикл на djnz — это
+;               задержка: проход занимает 13 тактов (последний 8); при B = 0
+;               проходов 256.
+;   push/pop  — положить пару регистров в стек и снять обратно (в обратном
+;               порядке); pop флаги не меняет (кроме pop af).
+;   jr / jp   — jr: короткий переход (до ±127 байт), jp — на любой адрес.
+;   Провал в следующую подпрограмму: если в конце кода нет ret, выполнение
+;               просто идёт дальше, в следующую метку (так .finish попадает в
+;               aySelect, а musicQuiet — в ayQuiet).
+;   jp вместо call + ret («хвостовой вызов»): вызванная подпрограмма своим ret
+;               вернётся сразу к нашему вызывающему.
+; ============================================================================
+
+FmTracks equ 8              ; FM-версии есть у треков 0..7; 8 и 9 — только AY
+; YM2203 нужно время после каждой записи в порт. 12 проходов DJNZ на 14 МГц
+; (около 150 тактов процессора) — такая же задержка, как в проигрывателе
+; R-Type, который играет на той же карте.
 FmDelay equ 12
-; FM chip select, #FFFD: #F8 = first YM2203, #F9 = second. Bit 2 = 0 keeps
-; the FM part on: the form that sounds on the card (found for R-Type). The AY
-; selects #FF/#FE have bit 2 set, so an AY track leaves the FM part muted.
+; Выбор FM-чипа в #FFFD: #F8 — первый YM2203, #F9 — второй. Бит 2 = 0
+; оставляет FM-часть включённой: в таком виде карта звучит (найдено для
+; R-Type). У кодов выбора AY #FF/#FE бит 2 = 1, поэтому AY-трек оставляет
+; FM-часть выключенной.
 FmSelect equ #f8
 
-; Called once, before the first tick.
+; ----------------------------------------------------------------------------
+; soundInit — найти звуковые карты. Вызывается один раз из main.asm, до
+; первого тика.
+; Вход:  нет.
+; Выход: fmCard = 1 — есть YM2203; ayOne = 1 и musicBase = MusicOneBase —
+;        AY только один; gsOn = 1 — есть General Sound (эффекты уже
+;        загружены в неё). hudSound — четыре буквы для замера по клавише D:
+;        две про музыку (FM, A1 или AY), две про эффекты (GS, A1 или AY).
+;        schemeName и schemeX — надпись схемы для титульного экрана.
+; Портит: A, BC, DE, HL, IX, флаги (IX — внутри gsInit).
+; ----------------------------------------------------------------------------
 soundInit:
     call fmDetect
-    jr nc,.noFm
+    jr nc,.noFm             ; CF = 0 — YM2203 нет
     ld a,1
     ld (fmCard),a
-    ld hl,'F'+256*'M'
-    ld (hudSound),hl
+    ld hl,'F'+256*'M'       ; два символа одним словом: L = 'F', H = 'M'. Z80
+    ld (hudSound),hl        ; кладёт L по младшему адресу, в памяти выйдет «FM»
+    jr .gs                  ; с YM2203 проверять второй AY не нужно
 .noFm:
+    call ayDetect
+    jr nc,.gs               ; CF = 0 — TurboSound, два AY: всё остаётся как есть
+    ld a,1
+    ld (ayOne),a
+    ld a,MusicOneBase
+    ld (musicBase),a        ; трёхголосные потоки для одного AY
+    ld hl,'A'+256*'1'
+    ld (hudSound),hl        ; «A1» и у музыки...
+    ld (hudSound+2),hl      ; ...и у эффектов
+.gs:
     call gsInit
-    ret nc
+    jr nc,.named            ; CF = 0 — General Sound нет
     ld a,1
     ld (gsOn),a
     ld hl,'G'+256*'S'
-    ld (hudSound+2),hl
+    ld (hudSound+2),hl      ; эффекты — «GS»
+.named:
+    ; Надпись звуковой схемы в правом верхнем углу (её рисует schemeDraw в
+    ; hud.asm, только на титульном экране): TSFM (два YM2203), TS
+    ; (TurboSound, два AY) или AY (один AY), и +GS, если есть General Sound.
+    ; Здесь вычисляется её левый край — так, чтобы надпись кончалась на
+    ; SchemeRight.
+    ld hl,schemeTS
+    ld a,(fmCard)
+    or a                    ; fmCard = 0?
+    jr z,.notFm
+    ld hl,schemeTSFM
+.notFm:
+    ld a,(ayOne)
+    or a
+    jr z,.name
+    ld hl,schemeAY
+.name:
+    ld (schemeName),hl
+    ; Считаем буквы в B; строка кончается байтом 0.
+    ld b,0
+.count:
+    ld a,(hl)
+    inc hl
+    or a                    ; байт 0 — конец строки
+    jr z,.counted
+    inc b
+    jr .count
+.counted:
+    ld a,(gsOn)
+    or a
+    jr z,.left
+    inc b                   ; «+GS» — ещё три буквы
+    inc b
+    inc b
+.left:
+    ; X = SchemeRight / 2 − 16 × B. Вычитать из пары регистров без переноса
+    ; Z80 не умеет: есть только sbc hl,de (HL = HL − DE − CF), поэтому перед
+    ; ним or a сбрасывает CF. djnz повторяет вычитание B раз.
+    ld hl,SchemeRight/2     ; /2: render.vertex удваивает X (единица = 2 точки)
+    ld de,16                ; один символ: 32 точки, в единицах render.vertex это 16
+.step:
+    or a
+    sbc hl,de
+    djnz .step
+    ld (schemeX),hl
     ret
 
-; CF = 1: the AY ports hold YM2203. The test of Wild Commander's player
-; (TFMDET): after the FM select the port reads the chip's status, whose bit 7
-; (busy) is clear. An AY returns the #BF just written to its register 0, an
-; empty bus #FF.
+; ----------------------------------------------------------------------------
+; fmDetect — есть ли YM2203 на портах AY?
+; Вызывает: soundInit.
+; Выход: CF = 1 — на портах AY стоят YM2203.
+; Портит: A, BC, флаги.
+; Проверка из проигрывателя Wild Commander (TFMDET): после выбора FM-чипа
+; порт #FFFD читает статус чипа, а в статусе бит 7 («занят») сброшен.
+; Обычный AY вернёт #BF — число, только что записанное в его регистр 0, а
+; пустая шина — #FF; у обоих бит 7 = 1.
+; ----------------------------------------------------------------------------
 fmDetect:
     ld bc,#fffd
     ld a,FmSelect
-    out (c),a
+    out (c),a               ; выбрать первый YM2203 (#F8)
     call .wait
     xor a
-    out (c),a
+    out (c),a               ; выбрать регистр 0
     call .wait
     ld b,#bf
-    out (c),b
+    out (c),b               ; порт BC = #BFFD, а пишем сам B = #BF: регистр 0 := #BF
     call .wait
-    ld b,#ff
-    in a,(c)
-    rlca
-    ccf
+    ld b,#ff                ; снова BC = #FFFD
+    in a,(c)                ; у YM2203 — статус, у AY — регистр 0
+    rlca                    ; сдвиг влево по кругу: бит 7 уходит во флаг CF
+    ccf                     ; инверсия CF: CF = 1, если бит 7 был 0, — это YM2203
     ret
 .wait:
+    ; Пауза после записи в порт: djnz с B = 0 крутится 256 раз (около 3 300
+    ; тактов, примерно 0,24 мс на 14 МГц). BC сохраняем в стеке: там адрес
+    ; порта.
     push bc
     ld b,0
 .spin:
@@ -66,45 +277,103 @@ fmDetect:
     pop bc
     ret
 
+; ----------------------------------------------------------------------------
+; ayDetect — один AY или TurboSound (два AY)? Вызывается из soundInit, только
+; если YM2203 не нашлось.
+; Выход: CF = 1 — AY только один, TurboSound нет.
+; Портит: A, BC, DE, флаги.
+; TurboSound хранит то, что записано в регистр 0 его второго чипа (#FE),
+; пока первый (#FF) получает другое значение. Одиночный AY получает обе
+; записи: коды #FE и #FF лишь отключают его до следующего номера регистра.
+; Пустая шина читается как #FF и считается одним AY.
+; Пишем #55 в регистр 0 через выбор #FE, затем #AA через #FF и читаем
+; регистр 0 через #FE: TurboSound вернёт #55, один AY — #AA.
+; ----------------------------------------------------------------------------
+ayDetect:
+    ld a,#fe
+    call aySelect           ; второй чип
+    xor a
+    ld e,#55
+    call ayWrite            ; его регистр 0 := #55
+    ld a,#ff
+    call aySelect           ; первый чип
+    xor a
+    ld e,#aa
+    call ayWrite            ; его регистр 0 := #AA
+    ld a,#fe
+    call aySelect           ; снова второй чип
+    xor a
+    out (c),a               ; выбрать регистр 0 (BC = #FFFD после aySelect)
+    in a,(c)                ; и прочитать его
+    ld d,a                  ; D = прочитанное, пока возвращаем регистры в 0
+    xor a
+    ld e,a
+    call ayWrite            ; регистр 0 обратно в 0, на обоих чипах
+    ld a,#ff
+    call aySelect
+    xor a
+    ld e,a
+    call ayWrite
+    ld a,d
+    cp #55                  ; #55 — у чипов свои регистры: TurboSound
+    ret z                   ; при равенстве cp оставляет CF = 0: «не один AY»
+    scf                     ; иначе CF = 1: один AY
+    ret
+
+; ----------------------------------------------------------------------------
+; sound — один тик звука. Вызывается из главного цикла main.asm раз за кадр.
+; Вход:  track — трек, который хочет игра; extraPressed — клавиши, нажатые в
+;        этом кадре (бит 3 = M); gsRequest — эффект для General Sound;
+;        sfxPtr — эффект на AY.
+; Портит: A, BC, DE, HL, флаги; может сменить страницу в окне #C000 (PAGE3).
+; По шагам:
+;   1. Клавиша M выключает и включает музыку.
+;   2. Если заказан эффект для General Sound — запустить его (gsPlay).
+;   3. Музыка: если игра сменила трек — начать новый (FM или AY), иначе
+;      сыграть очередной тик текущего.
+;   4. .effect: эффект на AY или удар барабана на канале C.
+; ----------------------------------------------------------------------------
 sound:
     ld a,(extraPressed)
-    and 8                   ; key M switches the music off and on
+    and 8                   ; клавиша M выключает и включает музыку
     jr z,.sameMusic
     ld hl,musicOff
     ld a,(hl)
-    xor 1
+    xor 1                   ; 0 <-> 1
     ld (hl),a
     ld a,255
-    ld (lastTrack),a        ; switched on again, the track starts from its beginning
-    call musicQuiet
+    ld (lastTrack),a        ; при новом включении трек начнётся с начала
+    call musicQuiet         ; заглушить то, что звучало
     xor a
     ld (fmOn),a
 .sameMusic:
     ld a,(gsRequest)
     or a
-    call nz,gsPlay
+    call nz,gsPlay          ; условный вызов: только если gsRequest ≠ 0 (A = номер)
     ld a,(musicOff)
     or a
     jr z,.music
-    ld a,(gsOn)             ; no music: only the AY effects are left to play
+    ld a,(gsOn)             ; музыки нет: остаётся играть только эффекты на AY
     or a
-    ret nz
+    ret nz                  ; эффекты в General Sound — на AY делать нечего
     jp .effect
 .music:
+    ; Не сменила ли игра трек?
     ld a,(track)
     ld hl,lastTrack
     cp (hl)
-    jp z,.continue
-    ld (hl),a
+    jp z,.continue          ; тот же трек — играем дальше (jp: для jr метка далеко)
+    ld (hl),a               ; новый трек: lastTrack = track
     ld a,(fmCard)
     or a
-    jr z,.ayStart
-    call fmQuiet
+    jr z,.ayStart           ; YM2203 нет — только AY
+    call fmQuiet            ; заглушить оба YM2203 перед новым треком
     xor a
     ld (fmOn),a
     ld a,(lastTrack)
     cp FmTracks
-    jr nc,.ayStart
+    jr nc,.ayStart          ; трек 8 или 9 (A ≥ 8, CF = 0): FM-версии нет, играем AY
+    ; Начало FM-трека: первая страница — из таблицы fmFirst[трек].
     ld e,a
     ld d,0
     ld hl,fmFirst
@@ -112,22 +381,25 @@ sound:
     ld a,(hl)
     ld (musicPage),a
     ld hl,#c000
-    ld (musicPtr),hl
+    ld (musicPtr),hl        ; поток начинается с начала страницы
     xor a
     ld (musicWait),a
-    ld (drumVol),a
-    inc a
+    ld (drumVol),a          ; ударные AY-потока здесь не звучат
+    inc a                   ; A = 1
     ld (fmOn),a
 .fmGo:
-    call fmTick
-    ld a,(gsOn)             ; without General Sound the effects play on the SSG part
+    call fmTick             ; один тик FM-потока
+    ld a,(gsOn)             ; без General Sound эффекты играют на SSG-части
     or a
     ret nz
     jp .effect
 .ayStart:
+    ; Начало AY-трека. У каждого трека две страницы, первая из них —
+    ; musicBase + 2 × трек.
     ld a,(lastTrack)
-    add a,a
-    add a,MusicBase
+    add a,a                 ; × 2
+    ld hl,musicBase
+    add a,(hl)
     ld (musicPage),a
     ld hl,#c000
     ld (musicPtr),hl
@@ -138,24 +410,27 @@ sound:
 .continue:
     ld a,(fmOn)
     or a
-    jr nz,.fmGo
+    jr nz,.fmGo             ; идёт FM-трек
     ld hl,musicWait
     ld a,(hl)
     or a
-    jr z,.play
-    dec (hl)
+    jr z,.play              ; ждать больше не нужно — читаем следующий тик
+    dec (hl)                ; dec (hl) уменьшает байт в памяти по адресу HL
     jp .effect
 .play:
+    ; Очередной тик AY-потока. Включаем его страницу в окно #C000.
     ld a,(musicPage)
     ld bc,PAGE3
     out (c),a
     ld hl,(musicPtr)
-    call readMusicByte
+    call readMusicByte      ; A = первый байт тика
     cp #ff
     jr nz,.notLoop
+    ; #FF — конец трека: снова с первой страницы трека и с первого байта.
     ld a,(lastTrack)
     add a,a
-    add a,MusicBase
+    ld hl,musicBase
+    add a,(hl)
     ld (musicPage),a
     ld bc,PAGE3
     out (c),a
@@ -163,129 +438,134 @@ sound:
     call readMusicByte
 .notLoop:
     bit 7,a
-    jr z,.delta
-    and #7f
-    dec a
+    jr z,.delta             ; #00..#7F — тик с изменениями
+    and #7f                 ; #80..#FE — (байт & #7F) тиков без изменений; этот тик
+    dec a                   ; первый из них, остальные отсчитает musicWait
     ld (musicWait),a
     ld (musicPtr),hl
     jp .effect
 .delta:
-    ld (musicHdr),a
-    and 7
+    ld (musicHdr),a         ; маску сохраняем: A понадобится для другого
+    and 7                   ; биты 0–2: голоса чипа 0
     jr z,.chip1
     ld a,#ff
-    call aySelect
+    call aySelect           ; чип 0
     ld a,(musicHdr)
     bit 0,a
     jr z,.ch1
-    ld d,0
+    ld d,0                  ; голос 0 — канал A
     call applyVoice
 .ch1:
     ld a,(musicHdr)
     bit 1,a
     jr z,.ch2
-    ld d,1
+    ld d,1                  ; голос 1 — канал B
     call applyVoice
 .ch2:
     ld a,(musicHdr)
     bit 2,a
     jr z,.chip1
-    ld d,2
+    ld d,2                  ; голос 2 — канал C
     call applyVoice
 .chip1:
     ld a,(musicHdr)
-    and #18
+    and #18                 ; биты 3–4: голоса чипа 1
     jr z,.drums
     ld a,#fe
-    call aySelect
+    call aySelect           ; чип 1
     ld a,(musicHdr)
     bit 3,a
     jr z,.ch4
-    ld d,0
+    ld d,0                  ; голос 3 — канал A чипа 1
     call applyVoice
 .ch4:
     ld a,(musicHdr)
     bit 4,a
     jr z,.drums
-    ld d,1
+    ld d,1                  ; голос 4 — канал B чипа 1
     call applyVoice
 .drums:
-    ld (musicPtr),hl
+    ld (musicPtr),hl        ; тик прочитан: запоминаем, откуда продолжить
     ld a,(musicHdr)
-    bit 6,a
+    bit 6,a                 ; малый барабан (важнее хай-хэта)
     jr z,.chkHat
     ld a,14
-    ld (drumNoise),a
+    ld (drumNoise),a        ; период шума 14
     ld a,10
-    ld (drumVol),a
+    ld (drumVol),a          ; начальная громкость 10
     jr .effect
 .chkHat:
-    bit 5,a
+    bit 5,a                 ; хай-хэт
     jr z,.effect
     ld a,4
-    ld (drumNoise),a
+    ld (drumNoise),a        ; период шума 4 — звук выше и звонче
     ld a,7
-    ld (drumVol),a
+    ld (drumVol),a          ; начальная громкость 7
 .effect:
-    ; During an FM track the same chip is selected with its FM part left on.
+    ; Канал C для эффектов и ударных. Обычно это канал C второго AY (#FE).
+    ; Во время FM-трека выбирается тот же чип, но с оставленной включённой
+    ; FM-частью (#F8), — его SSG-канал C; на одном AY — канал C этого AY (#FF).
     ld a,(fmOn)
+    or a                    ; Z = 1, если FM-трека нет
+    ld a,FmSelect           ; ld флаги не меняет: jr ниже смотрит на результат or a
+    jr nz,.sfxChip
+    ld a,(ayOne)
     or a
     ld a,#fe
     jr z,.sfxChip
-    ld a,FmSelect
+    ld a,#ff
 .sfxChip:
-    ld (sfxSelect),a
+    ld (sfxSelect),a        ; запоминаем: в конце тика выберем «другой» чип
     call aySelect
     ld hl,(sfxPtr)
     ld a,h
-    or l
+    or l                    ; sfxPtr = 0 — эффекта нет
     jr z,.drumOnly
     ld e,(hl)
     inc hl
-    ld d,(hl)
+    ld d,(hl)               ; DE = слово эффекта на этот тик (младший байт первым)
     ld a,d
     or e
     jr nz,.sfxPlay
-    ld hl,0
+    ld hl,0                 ; слово 0 — эффект кончился
     ld (sfxPtr),hl
-    ld a,7
-    ld e,#fc
-    call ayWrite
-    ld a,10
-    ld e,0
-    call ayWrite
-    jr .finish
+    jr .drumOff
 .sfxPlay:
     inc hl
-    ld (sfxPtr),hl
+    ld (sfxPtr),hl          ; на следующем тике — следующее слово
     xor a
-    ld (drumVol),a
+    ld (drumVol),a          ; эффект занимает канал C: звучащий удар обрываем
+    ; Шум или тон? Шум — когда период < 32: старшие 4 бита периода (D & 15)
+    ; равны 0, а младший байт E < 32.
     ld a,d
     and 15
     jr nz,.tone
     ld a,e
     cp 32
-    jr nc,.tone
+    jr nc,.tone             ; E ≥ 32 (CF = 0) — тон
+    ; Шум: E — период шума.
     ld a,6
-    call ayWrite
+    call ayWrite            ; регистр 6 := период шума
     ld e,#dc
     ld a,7
-    call ayWrite
+    call ayWrite            ; микшер #DC: на канале C только шум
     jr .level
 .tone:
-    push de
+    push de                 ; DE ещё нужен, а E сейчас займём под #F8
     ld a,7
     ld e,#f8
-    call ayWrite
+    call ayWrite            ; микшер #F8: тоны на всех каналах, без шума
     pop de
     ld a,4
-    call ayWrite
+    call ayWrite            ; регистр 4 := младшие 8 бит периода (E)
     ld a,d
     and 15
     ld e,a
     ld a,5
-    call ayWrite
+    call ayWrite            ; регистр 5 := старшие 4 бита периода
 .level:
+    ; Громкость — старшие 4 бита D. Четыре rrca (сдвиг вправо по кругу)
+    ; меняют местами половины байта, and 15 оставляет нижнюю половину.
     ld a,d
     rrca
     rrca
@@ -294,86 +574,163 @@ sound:
     and 15
     ld e,a
     ld a,10
-    call ayWrite
+    call ayWrite            ; регистр 10 := громкость канала C
     jr .finish
 .drumOnly:
+    ; Эффекта нет. Звучит ли удар барабана?
     ld a,(drumVol)
     or a
     jr z,.drumOff
-    push af
+    push af                 ; громкость удара понадобится ниже
     ld a,(drumNoise)
     ld e,a
     ld a,6
-    call ayWrite
+    call ayWrite            ; регистр 6 := период шума удара
     ld a,7
     ld e,#dc
-    call ayWrite
+    call ayWrite            ; микшер #DC: на канале C только шум
     pop af
-    ld e,a
-    sub 3
+    ld e,a                  ; E = громкость на этот тик
+    sub 3                   ; к следующему тику на 3 шага тише...
     jr nc,.drumKeep
-    xor a
+    xor a                   ; ...но не ниже 0 (перенос после sub — ушли бы в минус)
 .drumKeep:
     ld (drumVol),a
     ld a,10
-    call ayWrite
+    call ayWrite            ; регистр 10 := громкость канала C
     jr .finish
 .drumOff:
+    ; Ни эффекта, ни удара.
+    ld a,(ayOne)
+    or a
+    jr nz,.giveBack
     ld a,7
     ld e,#fc
-    call ayWrite
+    call ayWrite            ; микшер #FC: канал C молчит (его тон и шум выключены)
     ld a,10
     ld e,0
+    call ayWrite            ; и громкость канала C = 0
+    jr .finish
+.giveBack:
+    ; Один AY: ни эффекта, ни удара — канал C снова принадлежит музыке.
+    ; Микшер #F8 (три тона) и голос, который музыка записала в voiceC.
+    ld a,7
+    ld e,#f8
     call ayWrite
+    ld a,(voiceC)
+    ld e,a
+    ld a,4
+    call ayWrite            ; младшие 8 бит периода C
+    ld a,(voiceC+1)
+    ld e,a
+    ld a,5
+    call ayWrite            ; старшие 4 бита периода C
+    ld a,(voiceC+2)
+    ld e,a
+    ld a,10
+    call ayWrite            ; громкость C
 .finish:
     ld a,(sfxSelect)
-    or 1                    ; the other chip: #FF, or #F9 during an FM track
+    or 1                    ; другой чип: #FF, а во время FM-трека #F9 (на одном AY #FF и остаётся)
+    ; Здесь нет ret: выполнение проваливается в aySelect, и её ret вернёт
+    ; нас к тому, кто вызвал sound.
+
+; ----------------------------------------------------------------------------
+; aySelect — выбрать чип: записать код выбора (#FF, #FE, #F8, #F9) в #FFFD.
+; Вход:  A = код. Выход: BC = #FFFD. Портит только BC.
+; ----------------------------------------------------------------------------
 aySelect:
     ld bc,#fffd
     out (c),a
     ret
+; ----------------------------------------------------------------------------
+; ayWrite — записать значение в регистр выбранного чипа.
+; Вход:  A = номер регистра, E = значение. Выход: BC = #BFFD. Портит только BC.
+; ----------------------------------------------------------------------------
 ayWrite:
     ld bc,#fffd
-    out (c),a
-    ld b,#bf
-    out (c),e
+    out (c),a               ; номер регистра -> #FFFD
+    ld b,#bf                ; BC = #BFFD (C = #FD не меняется)
+    out (c),e               ; значение -> #BFFD
     ret
+; ----------------------------------------------------------------------------
+; voiceWrite — ayWrite для голосов музыки. Канал C первого чипа (регистры 4,
+; 5 и 10; голоса второго чипа используют только каналы A и B) заодно
+; запоминается в voiceC: на одном AY эффекты и ударные занимают этот канал,
+; а .giveBack возвращает его музыке.
+; Вызывает: applyVoice.
+; Вход:  A = номер регистра, E = значение. Портит BC и флаги.
+; ----------------------------------------------------------------------------
+voiceWrite:
+    cp 4
+    jr z,.low
+    cp 5
+    jr z,.high
+    cp 10
+    jr nz,ayWrite           ; не канал C — просто записать (хвостовой переход)
+    push af                 ; номер регистра в A ещё нужен ayWrite:
+    ld a,e                  ; прячем его в стек на время
+    ld (voiceC+2),a         ; громкость канала C
+    pop af
+    jr ayWrite
+.low:
+    push af
+    ld a,e
+    ld (voiceC),a           ; младшие 8 бит периода канала C
+    pop af
+    jr ayWrite
+.high:
+    push af
+    ld a,e
+    ld (voiceC+1),a         ; старшие 4 бита периода канала C
+    pop af
+    jr ayWrite
 
-; One tick of an FM stream (tools/fm_music.py): register writes for the two
-; YM2203 up to the end-of-tick token. A tick never crosses a page.
+; ----------------------------------------------------------------------------
+; fmTick — один тик FM-потока (tools/fm_music.py): записи в регистры двух
+; YM2203 до байта конца тика. Тик никогда не пересекает страницу.
+; Вызывает: sound (.fmGo).
+; Вход:  musicPage, musicPtr, musicWait.
+; Выход: они же, готовые к следующему тику.
+; Портит: A, BC, DE, HL, флаги.
+; После каждой записи в порт — пауза FmDelay проходов DJNZ: YM2203 нужно
+; время, чтобы принять запись.
+; ----------------------------------------------------------------------------
 fmTick:
     ld hl,musicWait
     ld a,(hl)
     or a
     jr z,.play
-    dec (hl)
+    dec (hl)                ; ещё ждём: в этом тике записей нет
     ret
 .play:
     ld a,(musicPage)
     ld bc,PAGE3
-    out (c),a
+    out (c),a               ; страница потока — в окно #C000
     ld hl,(musicPtr)
 .next:
     ld a,(hl)
     inc hl
     cp #c0
-    jr nc,.control
+    jr nc,.control          ; #C0..#FF — управляющий байт
+    ; #00..#BF: номер регистра, за ним значение.
     ld bc,#fffd
-    out (c),a
+    out (c),a               ; номер регистра -> #FFFD
     ld b,FmDelay
 .afterReg:
-    djnz .afterReg
+    djnz .afterReg          ; пауза
     ld a,(hl)
     inc hl
-    ld b,#bf
-    out (c),a
+    ld b,#bf                ; BC = #BFFD
+    out (c),a               ; значение -> #BFFD
     ld b,FmDelay
 .afterValue:
     djnz .afterValue
     jp .next
 .control:
     cp #d0
-    jr nc,.end
+    jr nc,.end              ; #D0..#FF
+    ; #C0 или #C1 — выбор чипа: #C0 + (#F8 − #C0) = #F8, #C1 даёт #F9.
     add a,FmSelect-#c0
     ld bc,#fffd
     out (c),a
@@ -383,39 +740,56 @@ fmTick:
     jp .next
 .end:
     cp #fe
-    jr nc,.jump
+    jr nc,.jump             ; #FE или #FF
+    ; #D0..#FD — конец тика, затем ещё (байт − #D0) пустых тиков.
     sub #d0
     ld (musicWait),a
-    ld (musicPtr),hl
+    ld (musicPtr),hl        ; следующий тик начнётся отсюда
     ret
 .jump:
     ld hl,musicPage
-    jr z,.nextPage
-    ld a,(lastTrack)        ; #FF: the track starts again
+    jr z,.nextPage          ; флаг Z ещё от cp #fe (ld его не трогает): это #FE
+    ld a,(lastTrack)        ; #FF: трек начинается снова
     ld e,a
     ld d,0
     ld hl,fmFirst
     add hl,de
-    ld a,(hl)
-    dec a
+    ld a,(hl)               ; первая страница трека...
+    dec a                   ; ...минус 1, потому что .nextPage сразу прибавит 1
     ld hl,musicPage
     ld (hl),a
 .nextPage:
-    inc (hl)
+    inc (hl)                ; musicPage + 1
     ld a,(hl)
     ld bc,PAGE3
     out (c),a
-    ld hl,#c000
+    ld hl,#c000             ; читаем с начала страницы, тот же тик продолжается
     jp .next
 
-; Silence the music: both AY, or both YM2203.
+; ----------------------------------------------------------------------------
+; musicQuiet — заглушить музыку: оба AY или оба YM2203.
+; Вызывает: sound (клавиша M).
+; Портит: A, BC, D, E, HL, флаги.
+; Если fmCard ≠ 0 — переход в fmQuiet, иначе выполнение проваливается в
+; ayQuiet.
+; ----------------------------------------------------------------------------
 musicQuiet:
     ld a,(fmCard)
     or a
     jr nz,fmQuiet
+; ----------------------------------------------------------------------------
+; ayQuiet — заглушить оба AY. Вызывают: musicQuiet и sound (.ayStart, перед
+; новым AY-треком).
+; Чип 1 (#FE): микшер #FC (канал C молчит), громкости A, B, C = 0.
+; Чип 0 (#FF): микшер #F8, громкости A, B, C = 0. Заодно сбрасываются удар
+; (drumVol) и запомненная громкость канала C (voiceC+2), чтобы .giveBack не
+; вернул старую ноту.
+; Портит: A, BC, E, флаги.
+; ----------------------------------------------------------------------------
 ayQuiet:
     xor a
     ld (drumVol),a
+    ld (voiceC+2),a
     ld a,#fe
     call aySelect
     ld a,7
@@ -443,106 +817,145 @@ ayQuiet:
     call ayWrite
     ld a,10
     ld e,0
-    jp ayWrite
+    jp ayWrite              ; хвостовой вызов: ret из ayWrite завершит и ayQuiet
 
-; Key off the six FM channels and mute the SSG part of both chips.
+; ----------------------------------------------------------------------------
+; fmQuiet — «отпустить клавиши» всех шести FM-каналов (по три в каждом чипе)
+; и заглушить SSG-часть обоих чипов: записать в каждый чип пары «регистр,
+; значение» из таблицы fmQuietData.
+; Вызывают: sound (новый трек на машине с YM2203) и musicQuiet.
+; Портит: A, BC, D, HL, флаги.
+; ----------------------------------------------------------------------------
 fmQuiet:
     ld a,FmSelect
-    call .chip
-    ld a,FmSelect+1
+    call .chip              ; первый чип (#F8)
+    ld a,FmSelect+1         ; второй (#F9): проваливаемся в .chip, и её ret
+                            ; вернёт нас к тому, кто вызвал fmQuiet
 .chip:
     ld bc,#fffd
-    out (c),a
+    out (c),a               ; выбор чипа
     ld b,FmDelay
 .afterSelect:
     djnz .afterSelect
     ld hl,fmQuietData
-    ld d,fmQuietLen
+    ld d,fmQuietLen         ; D — счётчик пар (B занят под задержку)
 .reg:
     ld a,(hl)
     inc hl
     ld bc,#fffd
-    out (c),a
+    out (c),a               ; номер регистра
     ld b,FmDelay
 .afterReg:
     djnz .afterReg
     ld a,(hl)
     inc hl
     ld b,#bf
-    out (c),a
+    out (c),a               ; значение
     ld b,FmDelay
 .afterValue:
     djnz .afterValue
     dec d
     jr nz,.reg
     ret
+; Пары «регистр YM2203, значение».
 fmQuietData:
-    db #2d,0                ; prescaler /6: the pitch the streams are made for
-    db #27,0                ; channel 3 as the others, timers off
-    db #28,0,#28,1,#28,2    ; key off
-    db 8,0,9,0,10,0         ; SSG volumes
-    db 7,#3f                ; SSG tones and noise off
-fmQuietLen equ ($-fmQuietData)/2
+    db #2d,0                ; делитель частоты 1/6: на эту высоту рассчитаны потоки (у YM2203 делитель выбирает сама запись в #2D)
+    db #27,0                ; канал 3 в обычном режиме, как остальные; таймеры выключены
+    db #28,0,#28,1,#28,2    ; регистр #28: отпустить клавиши каналов 1, 2, 3 (все операторы)
+    db 8,0,9,0,10,0         ; громкости SSG-каналов A, B, C = 0
+    db 7,#3f                ; микшер SSG: тоны и шум выключены
+fmQuietLen equ ($-fmQuietData)/2   ; число пар: ($ — текущий адрес − начало) / 2
+; Первая страница FM-потока каждого трека 0..7 (номера из Build/layout.inc);
+; дальше страницы трека идут подряд.
 fmFirst:
     db FmPage0,FmPage1,FmPage2,FmPage3,FmPage4,FmPage5,FmPage6,FmPage7
 
-; Read next stream byte from PAGE3 (#C000..#FFFF), auto-advancing musicPage on 16KB wrap.
+; ----------------------------------------------------------------------------
+; readMusicByte — прочитать очередной байт AY-потока из окна PAGE3
+; (#C000..#FFFF). Когда страница (16 КБ) кончается, сама включает следующую:
+; musicPage + 1.
+; Вызывают: sound (.play), applyVoice.
+; Вход:  HL — адрес байта (#C000..#FFFF), страница уже включена.
+; Выход: A = байт; HL — адрес следующего (после перехода страницы HL = #C000).
+; Портит: флаги, а при переходе страницы и BC.
+; ----------------------------------------------------------------------------
 readMusicByte:
     ld a,(hl)
     inc hl
-    bit 7,h
-    ret nz
+    bit 7,h                 ; в окне #C000..#FFFF бит 7 у H всегда 1; после #FFFF
+    ret nz                  ; inc hl даёт #0000, бит 7 = 0 — страница кончилась
     ld hl,#c000
-    push af
+    push af                 ; прочитанный байт прячем на время
     ld a,(musicPage)
     inc a
     ld (musicPage),a
     ld bc,PAGE3
-    out (c),a
+    out (c),a               ; следующая страница — в окно #C000
     pop af
     ret
 
-; A single byte 0..15 updates volume without reprogramming the oscillator.
-; A nonzero high nibble starts a packed big-endian pitch and volume.
+; ----------------------------------------------------------------------------
+; applyVoice — прочитать из AY-потока данные одного голоса и записать их в
+; регистры выбранного чипа.
+; Вызывает: sound (.delta).
+; Вход:  D = голос в чипе (0 = канал A, 1 = B, 2 = C); HL — указатель
+;        потока; чип уже выбран (aySelect).
+; Выход: HL — после данных голоса.
+; Портит: A, BC, E, флаги.
+; Один байт 0..15 меняет только громкость, не перестраивая генератор тона.
+; Ненулевая старшая половина байта (байт ≥ 16) — начало упакованной пары
+; (громкость << 12) | период, старший байт первым: в первом байте громкость
+; (старшие 4 бита) и старшие 4 бита периода, во втором — младшие 8 бит
+; периода. Регистры: период — 2·D (младший) и 2·D + 1 (старший), громкость —
+; 8 + D.
+; ----------------------------------------------------------------------------
 applyVoice:
     call readMusicByte
     cp 16
-    jr c,.volume
-    push af
+    jr c,.volume            ; < 16 (CF = 1) — только громкость
+    push af                 ; первый байт пары ещё понадобится
     call readMusicByte
-    ld e,a
+    ld e,a                  ; E = младшие 8 бит периода
+    ld a,d
+    add a,a                 ; A = 2·D — регистр младших бит периода
+    call voiceWrite
+    pop af
+    push af                 ; снова берём первый байт (и снова кладём на потом)
+    and 15
+    ld e,a                  ; E = старшие 4 бита периода
     ld a,d
     add a,a
-    call ayWrite
-    pop af
-    push af
-    and 15
-    ld e,a
-    ld a,d
-    add a,a
-    inc a
-    call ayWrite
+    inc a                   ; A = 2·D + 1
+    call voiceWrite
     pop af
     rrca
     rrca
     rrca
-    rrca
-    and 15
+    rrca                    ; четыре rrca меняют местами половины байта
+    and 15                  ; A = громкость (старшие 4 бита первого байта)
 .volume:
     ld e,a
     ld a,d
-    add a,8
-    jp ayWrite
+    add a,8                 ; регистр громкости: 8 + D
+    jp voiceWrite           ; хвостовой вызов
 
-; A = 1 pickup, 2 ui tick, 3 locked, 4 hurt/death, 5 win fanfare.
-; With General Sound the next tick plays it there.
+; ----------------------------------------------------------------------------
+; playSfx — сыграть звуковой эффект. Вызывает game.asm.
+; Вход:  A = 1 — подбор предмета, 2 — щелчок интерфейса, 3 — «заперто»,
+;        4 — ранение или гибель, 5 — фанфары победы.
+; С General Sound номер только запоминается в gsRequest, а играет эффект
+; ближайший тик (sound -> gsPlay). Без неё sfxPtr указывает на начало
+; эффекта из Build/effects.inc; новый эффект сразу заменяет звучащий.
+; Портит: HL, флаги, а на AY ещё A и DE.
+; ----------------------------------------------------------------------------
 playSfx:
     ld hl,gsOn
-    bit 0,(hl)
+    bit 0,(hl)              ; gsOn = 1?
     jr z,.ay
     ld (gsRequest),a
     ret
 .ay:
+    ; sfxPtr = sfxTable[A − 1]: в таблице по 2 байта (dw) на эффект.
     dec a
     add a,a
     ld e,a
@@ -551,24 +964,36 @@ playSfx:
     add hl,de
     ld e,(hl)
     inc hl
-    ld d,(hl)
+    ld d,(hl)               ; DE = адрес эффекта
     ld (sfxPtr),de
     ret
 
+; Адреса пяти эффектов для AY, по номерам 1..5.
 sfxTable:
     dw sfxPickup,sfxTick,sfxLocked,sfxHurt,sfxWin
+; Сами эффекты (делает tools/effects.py): на тик слово (громкость << 12) |
+; период, слово 0 — конец эффекта.
     include "../Build/effects.inc"
-gsOn: db 0                  ; 1 = General Sound was found and holds the effects
-fmCard: db 0                ; 1 = the AY ports hold YM2203: FM music
-sfxSelect: db #fe
-fmOn: db 0                  ; 1 = the current track is an FM stream
-musicOff: db 0              ; 1 = switched off with key M
-track: db 0
-lastTrack: db 255
-musicPage: db MusicBase
-musicPtr: dw #c000
-musicWait: db 0
-musicHdr: db 0
-sfxPtr: dw 0
-drumVol: db 0
-drumNoise: db 6
+gsOn: db 0                  ; 1 = General Sound найдена и хранит эффекты
+fmCard: db 0                ; 1 = на портах AY стоят YM2203: музыка FM
+schemeName: dw schemeTS     ; название найденной звуковой схемы, см. soundInit
+schemeX: dw 0               ; левый край надписи, в единицах render.vertex
+; Названия схем; каждая строка кончается байтом 0.
+schemeTSFM: db "TSFM",0
+schemeTS: db "TS",0
+schemeAY: db "AY",0
+ayOne: db 0                 ; 1 = один AY, без TurboSound: трёхголосная музыка
+musicBase: db MusicBase     ; первая страница AY-потоков: MusicBase, на одном AY MusicOneBase
+voiceC: db 0,0,0            ; канал C первого AY, каким его оставила музыка: период (младший, старший байт), громкость
+sfxSelect: db #fe           ; код выбора чипа для эффектов и ударных в этом тике: #FE, #F8 или #FF
+fmOn: db 0                  ; 1 = текущий трек — FM-поток
+musicOff: db 0              ; 1 = музыка выключена клавишей M
+track: db 0                 ; трек, который хочет игра (пишет game.asm): 0..9
+lastTrack: db 255           ; трек, который играет сейчас; 255 — никакой (начать track заново)
+musicPage: db MusicBase     ; страница потока, из которой сейчас читаем
+musicPtr: dw #c000          ; адрес следующего байта потока в окне #C000–#FFFF
+musicWait: db 0             ; сколько ещё тиков ничего не менять
+musicHdr: db 0              ; первый байт текущего тика AY-потока: маска голосов и ударов
+sfxPtr: dw 0                ; адрес следующего слова AY-эффекта; 0 — эффекта нет
+drumVol: db 0               ; громкость звучащего удара; 0 — удара нет
+drumNoise: db 6             ; период шума этого удара

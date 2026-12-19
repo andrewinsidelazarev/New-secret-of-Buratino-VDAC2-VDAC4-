@@ -38,7 +38,7 @@ def run(english=False,cards=False):
         b.measure(m.frame(k),'finale')
     assert m.val('mode')==6
     assert m.val('language')==int(english)
-    report=dict(language='en' if english else 'ru',spg_sha256=sha256(Path('Build/Buratino.spg').read_bytes()).hexdigest(),
+    report=dict(language='en' if english else 'ru',spg_sha256=sha256(Path('Build/Buratino_VDAC2_4.spg').read_bytes()).hexdigest(),
                 input_sha256=sha256(keys).hexdigest(),frames=len(keys),rewards=record,mode=m.val('mode'),
                 peak_tstates=peak[0],peak_frame=peak[1],tstates_budget=CLOCKS,
                 max_line=b.worst,line_budget=1344,max_dl=b.maxdl,

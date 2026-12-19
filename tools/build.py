@@ -20,7 +20,7 @@ def run_step(py, env, script):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Build and verify Buratino.spg')
+    ap = argparse.ArgumentParser(description='Build and verify Buratino_VDAC2_4.spg')
     ap.add_argument('--fast', action='store_true', help='Skip slow Slot1 Verilator and Unreal-NG suites')
     ap.add_argument('--assets', action='store_true', help='Rebuild video.bin and music*.bin before story/assemble')
     ap.add_argument('--reference', type=Path, help='Compare the SPG with the PNG frames listed in this CSV')
@@ -49,7 +49,7 @@ def main():
     if args.reference:
         subprocess.run([py, str(ROOT / 'tools' / 'frames.py'), '--reference', str(args.reference.resolve())],
                        cwd=ROOT, env=env, check=True)
-    print('\nALL STEPS PASSED ->', ROOT / 'Build' / 'Buratino.spg')
+    print('\nALL STEPS PASSED ->', ROOT / 'Build' / 'Buratino_VDAC2_4.spg')
 
 
 if __name__ == '__main__':

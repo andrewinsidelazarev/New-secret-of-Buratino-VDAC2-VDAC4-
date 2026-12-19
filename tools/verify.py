@@ -171,7 +171,7 @@ def run_route(m,b,route_goals,label):
             u=q.popleft()
             if u in options:break
             for key,v in g[u].items():
-                if v in seen or story.gates.get((*u,key),11) not in flags:continue
+                if v in seen or not story.gate_open((*u,key),flags.__contains__):continue
                 seen[v]=seen[u]+[key]; q.append(v)
         else:raise ValueError((goal,pos,options,len(seen)))
         for key in seen[u]:
@@ -270,6 +270,23 @@ def walkthrough(m,b):
     assert m.val('mode')==6
     b.measure(m.render(),'win super newyear')
     print('Optional+SuperSkin route complete:',len(full_route),'events,',n2,'steps',flush=True)
+
+def gates_test(m):
+    """Quest gates on the real checkGate (carry = the way is open): the two STOP
+    barriers on street 7 stay shut until flag 52 (Pierrot's disk), the ladder on
+    street 16, column 52, is walled up by flag 54."""
+    def way(street,col,direction,flag,value):
+        m.call('newGame')
+        m.m[sym['flags']+flag]=value
+        m.set('street',street); m.set('column',col); m.set('direction',direction)
+        m.call('checkGate')
+        return m.cpu.f & 1
+    for col,d in ((17,1),(19,2),(23,1),(25,2)):
+        assert (way(7,col,d,52,0),way(7,col,d,52,1))==(0,1),(col,d)
+    assert (way(16,52,8,54,0),way(16,52,8,54,1))==(1,0)
+    assert way(7,20,4,52,0)==1          # the ladder down between the signs is free
+    assert (way(0,52,4,42,0),way(0,52,4,42,1))==(0,1)   # an older gate still works
+    print('Quest gates: STOP on street 7 until flag 52, ladder on street 16 shut by flag 54',flush=True)
 
 def hazards_test(m,b):
     def hit(street,col,actor_kind,set_flags=()):
@@ -468,6 +485,7 @@ def sweep(m,b):
 if __name__=='__main__':
     m=Machine()
     input_test(m)
+    gates_test(Machine())       # its own machine: walkthrough starts from the title
     b=Budget()
     walkthrough(m,b)
     hazards_test(m,b)

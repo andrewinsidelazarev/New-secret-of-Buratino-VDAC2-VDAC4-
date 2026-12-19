@@ -142,7 +142,7 @@ def compare(lang):
         stairs=sequence(game,data,'13_stairs','stairs')
         assert game.val('street')==31 and game.val('direction')==0
         parts=[walk,bag,stairs]
-        result=dict(language=lang,spg_sha256=hashlib.sha256(Path('Build/Buratino.spg').read_bytes()).hexdigest(),
+        result=dict(language=lang,spg_sha256=hashlib.sha256(Path('Build/Buratino_VDAC2_4.spg').read_bytes()).hexdigest(),
                     android_frames=sum(p['android_frames'] for p in parts),spg_period_us=PERIOD_US,
                     prologue_ink_mismatches=letter_errors,pixel_count=1024*768,
                     exact_frames=sum(p['exact_frames'] for p in parts),

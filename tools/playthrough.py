@@ -96,7 +96,7 @@ def search(m,goals):
                 restore(data)
             for k,dst in graph.get(pos,{}).items():
                 if dst in seen:continue
-                if not m.m[sym['flags']+story.gates.get((*pos,k),11)]:continue
+                if not story.gate_open((*pos,k),lambda f:m.m[sym['flags']+f]):continue
                 restore(data)
                 seq=segment(k)
                 if not seq:

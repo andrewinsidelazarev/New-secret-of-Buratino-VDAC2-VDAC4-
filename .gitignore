@@ -10,7 +10,7 @@
 # The build's own files: everything in Build is made again by tools/build.py.
 # Kept: the game and its readme.
 /Build/*
-!/Build/Buratino.spg
+!/Build/Buratino_VDAC2_4.spg
 !/Build/readme.txt
 
 # The Android reference captures: only the optional comparison

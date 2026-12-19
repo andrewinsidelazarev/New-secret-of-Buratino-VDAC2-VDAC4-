@@ -14,7 +14,7 @@ def rows(path):
 
 def build():
     pairs={}
-    digest=sha256(Path('Build/Buratino.spg').read_bytes()).hexdigest()
+    digest=sha256(Path('Build/Buratino_VDAC2_4.spg').read_bytes()).hexdigest()
     for lang in ('ru','en'):
         base=OUT/lang
         assert json.loads((base/'comparison.json').read_text())['spg_sha256']==digest

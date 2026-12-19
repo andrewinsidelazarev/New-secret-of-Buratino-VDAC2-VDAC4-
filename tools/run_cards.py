@@ -1,8 +1,9 @@
-"""Open Build/Buratino.spg in Unreal-NG, in a window and with sound, on a TS-Conf
+"""Open Build/Buratino_VDAC2_4.spg in Unreal-NG, in a window and with sound, on a TS-Conf
 with a chosen set of sound cards. The game finds the cards by itself; key D
-shows what it found (FMGS, AYGS, FMAY, AYAY).
+shows what it found (FMGS, AYGS, FMAY, AYAY, A1A1).
 
     py tools/run_cards.py ay      two AY, no General Sound          music AY, effects AY
+    py tools/run_cards.py ay1     one AY, no TurboSound             three-voice music, effects on its channel C
     py tools/run_cards.py aygs    two AY and NeoGS                  music AY, effects General Sound
     py tools/run_cards.py fm      TurboSound FM, no General Sound   music FM, effects on its SSG part
     py tools/run_cards.py fmgs    TurboSound FM and NeoGS           music FM, effects General Sound
@@ -22,11 +23,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 EXE = Path(os.environ.get('UNREAL_NG', r'E:\zx\unreal-ng\build-win\bin\unreal-qt.exe'))
-SPG = ROOT / 'Build' / 'Buratino.spg'
+SPG = ROOT / 'Build' / 'Buratino_VDAC2_4.spg'
 PORT = 8205
 BASE = f'http://127.0.0.1:{PORT}/api/v1'
 CARDS = {
     'ay': {'ay-socket': 'ts'},
+    'ay1': {'ay-socket': 'ay'},
     'aygs': {'ay-socket': 'ts', 'zxbus.1': 'neogs'},
     'fm': {'ay-socket': 'tsfm'},
     'fmgs': {'ay-socket': 'tsfm', 'zxbus.1': 'neogs'},

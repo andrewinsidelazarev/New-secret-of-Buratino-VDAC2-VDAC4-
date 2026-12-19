@@ -1,4 +1,4 @@
-"""End-to-end live verification of Build/Buratino.spg inside headless Unreal-NG (TSL-VDAC2 & TSL-VDAC4,
+"""End-to-end live verification of Build/Buratino_VDAC2_4.spg inside headless Unreal-NG (TSL-VDAC2 & TSL-VDAC4,
 and TSL-VDAC2 with every mix of YM2203 and General Sound cards)."""
 import base64
 import json
@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 EXE = Path(os.environ.get('UNREAL_NG', r'E:\zx\unreal-ng\build-win\bin\unreal-qt.exe'))
-SPG = Path('Build/Buratino.spg').resolve()
+SPG = Path('Build/Buratino_VDAC2_4.spg').resolve()
 OUT = Path('Build/unreal_ng')
 OUT.mkdir(parents=True, exist_ok=True)
 SYM = {k: int(v, 16) for k, v in (s.split(': EQU ') for s in Path('Build/game.sym').read_text().splitlines() if ': EQU ' in s)}
@@ -270,7 +270,9 @@ CARDS = {
     'TurboSound FM + NeoGS': ({'ay-socket': 'tsfm', 'zxbus.1': 'neogs'}, True, True),
     'TurboSound + NeoGS': ({'ay-socket': 'ts', 'zxbus.1': 'neogs'}, False, True),
     'TurboSound FM': ({'ay-socket': 'tsfm'}, True, False),
+    'One AY': ({'ay-socket': 'ay'}, False, False),
 }
+ONE_AY = {'One AY'}         # no TurboSound: the three-voice streams on the only chip
 
 
 def card_state(eid, name):
@@ -291,7 +293,7 @@ def card_state(eid, name):
         assert all(c['prescaler'] == 6 for c in board['chips'])
         sounding, fm_on = [c['sounding_channels'] for c in board['chips']], board['board']['fm_enabled']
     dac = [c['sample'] for c in api('GET', f'/emulator/{eid}/state/audio/gs')['channels'][:4]] if gs else [128] * 4
-    ssg = [[ch['volume'] for ch in api('GET', f'/emulator/{eid}/state/audio/ay/{i}')['channels']] for i in (0, 1)]
+    ssg = [[ch['volume'] for ch in api('GET', f'/emulator/{eid}/state/audio/ay/{i}')['channels']] for i in ((0,) if name in ONE_AY else (0, 1))]
     return sounding, fm_on, dac, ssg
 
 
@@ -316,13 +318,15 @@ def test_cards(name):
             if mem_u8(eid, 'tick') >= 4:
                 break
         assert mem_u8(eid, 'mode') == 0 and mem_u8(eid, 'track') == 0
-        assert mem_u8(eid, 'fmCard') == int(fm) and mem_u8(eid, 'gsOn') == int(gs), name
-        assert mem_read(eid, 'hudSound', 4) == (b'FM' if fm else b'AY') + (b'GS' if gs else b'AY')
+        one = name in ONE_AY
+        assert mem_u8(eid, 'fmCard') == int(fm) and mem_u8(eid, 'gsOn') == int(gs) and mem_u8(eid, 'ayOne') == int(one), name
+        assert mem_read(eid, 'hudSound', 4) == (b'A1A1' if one else (b'FM' if fm else b'AY') + (b'GS' if gs else b'AY'))
         if gs:
             assert mem_read(eid, 'gsHandles', 5) == bytes(range(1, 6)) and mem_u8(eid, 'gsLost') == 0
 
         def music(frames=400):
-            # The title theme: FM channels of both chips, or the voices of both AY.
+            # The title theme: FM channels of both chips, or the voices of both AY
+            # (of the only AY on a machine with one).
             seen = [0, 0]
             for _ in range(frames):
                 sounding, fm_on, _, ssg = card_state(eid, name)
@@ -393,6 +397,14 @@ def test_cards(name):
             assert heard and mem_u8(eid, 'hasSave') == 2 and mem_u8(eid, 'fmOn') == 1, (name, heard)
             effect = 'effect on SSG channel C during an FM track'
         assert not gs or mem_u8(eid, 'gsLost') == 0
+        if one:
+            # Three voices on the only chip at some point of the title theme.
+            most = 0
+            for _ in range(240):
+                run_frames(eid, 1)
+                most = max(most, sum(v > 0 for v in card_state(eid, name)[3][0]))
+            assert most == 3, (name, most)
+            effect = 'three voices on the only AY'
         print(f'  {name} PASSED ({"FM channels" if fm else "AY voices"} sounding {seen}, key M, {effect}, barrel organ on AY)', flush=True)
     finally:
         try:

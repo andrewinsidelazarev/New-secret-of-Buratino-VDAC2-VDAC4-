@@ -1,12 +1,12 @@
 @echo off
 setlocal
-set "SPG=%~dp0Build\Buratino.spg"
+set "SPG=%~dp0Build\Buratino_VDAC2_4.spg"
 set "UNREAL=E:\zx\unreal-ng\build-win\bin\unreal-qt.exe"
 set "MODEL=TSL-VDAC2"
 if /I "%~1"=="vdac4" set "MODEL=TSL-VDAC4"
 if /I "%~1"=="TSL-VDAC4" set "MODEL=TSL-VDAC4"
 if not exist "%SPG%" (
-  echo Build\Buratino.spg not found. Run tools\build.py first.
+  echo Build\Buratino_VDAC2_4.spg not found. Run tools\build.py first.
   exit /b 1
 )
 if not exist "%UNREAL%" (

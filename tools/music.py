@@ -1,16 +1,25 @@
 """The AY version of the soundtrack: 5 voices + percussion on TurboSound (two AY).
 
     python tools/music.py                 the build step: pack the AY arrangements
-    python tools/music.py arrange [keys]  arrange anew from the recordings (slow)
+    python tools/music.py arrange [--ay] [--ay1] [keys]
+                                          arrange anew from the recordings (slow);
+                                          --ay TurboSound only, --ay1 one AY only
 
 The arrangements are kept in assets/audio/music/ay as VGM files for two
 AY-3-8910 at 1.75 MHz, one tick per display refresh: what the game's player
 writes to the chips, frame by frame, drums included, so any VGM player plays
-them. The build reads them back and packs them into the game's streams;
+them. assets/audio/music/ay1 holds the versions for a machine with one AY
+(no TurboSound): the eight xDeviruchi tracks were composed by Codex from the
+MIDI transcriptions (melody, bass, accompaniment, and the drums of the MIDI on
+channel C), the barrel organ and the tape sound are the three voices of the
+first chip (three_of_five). This tool does not remake the Codex versions.
+The build reads them back and packs them into the game's streams,
+Build/musicN.bin and Build/oneN.bin;
 sound_check.py compares the player with the stream tick by tick. `arrange`
-makes them from the recordings in assets/audio/music/original: the
-xDeviruchi tracks by ay_fft_fit.py (about three minutes each), the barrel
-organ and the tape sound by reduce_track below. Keys are the track numbers of
+makes the TurboSound versions from the recordings in
+assets/audio/music/original: the xDeviruchi tracks by ay_fft_fit.py (about
+three minutes each), the barrel organ and the tape sound by reduce_track
+below; for one AY it makes only those two. Keys are the track numbers of
 the xDeviruchi files (01, 07 ...) or the start of a file name; none = all.
 
 Stream format (one tick per display refresh, up to two 16 KB banks per track):
@@ -34,6 +43,7 @@ FPS = 64e6 / 1344 / 806
 MAX_BYTES = 32766            # Fits inside 2 x 16 KB TS-Conf RAM banks (+ 1B 0xFF terminator)
 ORIGINAL = Path('assets/audio/music/original')
 AY_DIR = Path('assets/audio/music/ay')
+AY1_DIR = Path('assets/audio/music/ay1')
 # The game's track numbers 0..9: the start of the recording's file name, the
 # arranger's options (drums allowed, tape sound) for the two tracks reduce_track makes.
 TRACKS = [('xDeviruchi-01_', True, False), ('xDeviruchi-07_', True, False), ('xDeviruchi-05_', True, False),
@@ -55,8 +65,9 @@ def period_from_hz(freq_hz):
     return int(np.clip(round(AY_CLOCK / (16.0 * freq_hz)), 1, 4095))
 
 
-def encode_stream(ch_periods, ch_vols, drums):
-    """Delta-mask + RLE encode (N, 5) periods/vols and (N,) drum flags (0=none, 1=hat, 2=snare)."""
+def encode_stream(ch_periods, ch_vols, drums, voices=5):
+    """Delta-mask + RLE encode (N, 5) periods/vols and (N,) drum flags (0=none, 1=hat, 2=snare).
+    voices=3: a stream for one AY, which never names voices 3 and 4."""
     nframes = len(ch_periods)
     prev_p = [-1] * 5
     prev_v = [-1] * 5
@@ -73,7 +84,7 @@ def encode_stream(ch_periods, ch_vols, drums):
     for fi in range(nframes):
         mask = 0
         payload = bytearray()
-        for c in range(5):
+        for c in range(voices):
             v = int(ch_vols[fi, c])
             p = int(ch_periods[fi, c]) if v > 0 else 0
             # Treat vol==0 as silent regardless of period so we don't waste bytes on muted pitches.
@@ -136,33 +147,47 @@ def decode(data):
         yield tuple(voices), h >> 5
 
 
-def stream_regs(data):
+def stream_regs(data, one=False):
     """Per tick the registers of both AY as the game's player leaves them:
-    ([AY0 r0..r10], [AY1 r0..r10]). A muted voice keeps its last period."""
+    ([AY0 r0..r10], [AY1 r0..r10]). A muted voice keeps its last period.
+    one=True: a stream for one AY, ([AY r0..r10],): a drum takes channel C,
+    which the stream keeps silent while it sounds."""
     regs = [[0] * 11, [0] * 11]
     regs[0][7] = MIX0; regs[1][7] = MIX1
     drum = 0; noise = 6
     out = []
     for voices, hit in decode(data):
         for c, (p, v) in enumerate(voices):
+            if one and c >= 3:
+                assert v == 0
+                continue
             chip, ch = divmod(c, 3)
             regs[chip][2 * ch] = p & 255; regs[chip][2 * ch + 1] = p >> 8; regs[chip][8 + ch] = v
         if hit:
             noise, drum = SNARE if hit & 2 else HAT
-        regs[1][6] = noise
-        regs[1][7] = MIX1_DRUM if drum else MIX1
-        regs[1][10] = drum
+        if one:
+            regs[0][6] = noise
+            if drum:
+                assert voices[2][1] == 0, 'channel C sounds a note under a drum'
+                regs[0][7] = MIX1_DRUM; regs[0][10] = drum
+            else:
+                regs[0][7] = MIX0
+            out.append((list(regs[0]),))
+        else:
+            regs[1][6] = noise
+            regs[1][7] = MIX1_DRUM if drum else MIX1
+            regs[1][10] = drum
+            out.append((list(regs[0]), list(regs[1])))
         drum = max(0, drum - 3)
-        out.append((list(regs[0]), list(regs[1])))
     return out
 
 
-def ay_vgm(data, title=''):
-    """A stream as a VGM file: two AY-3-8910, one tick per display refresh,
-    looping over the whole track."""
+def ay_vgm(data, title='', one=False):
+    """A stream as a VGM file: two AY-3-8910 (one=True: one), one tick per
+    display refresh, looping over the whole track."""
     body = bytearray(); last = [[None] * 11, [None] * 11]; total = 0; acc = 0.0
-    for state in stream_regs(data):
-        for chip in (0, 1):
+    for state in stream_regs(data, one):
+        for chip in range(len(state)):
             for r in range(11):
                 if state[chip][r] != last[chip][r]:
                     body += bytes((0xA0, r | (0x80 if chip else 0), state[chip][r])); last[chip][r] = state[chip][r]
@@ -170,8 +195,8 @@ def ay_vgm(data, title=''):
         body += b'\x61' + struct.pack('<H', n)
     body.append(0x66)
     author = 'xDeviruchi' if title.startswith('xDeviruchi') else ''
-    fields = [title, '', '', '', 'TurboSound (2x AY-3-8910)', '', author, '', '2026', 'tools/music.py',
-              'The AY version of Buratino: New Secret for TS-Conf; one tick per display refresh']
+    fields = [title, '', '', '', 'AY-3-8910' if one else 'TurboSound (2x AY-3-8910)', '', author, '', '2026', 'tools/music.py',
+              ('The one-AY version' if one else 'The AY version') + ' of Buratino: New Secret for TS-Conf; one tick per display refresh']
     gd3 = b''.join(s.encode('utf-16le') + b'\0\0' for s in fields)
     gd3 = b'Gd3 ' + struct.pack('<II', 0x100, len(gd3)) + gd3
     h = bytearray(0x100)
@@ -183,16 +208,19 @@ def ay_vgm(data, title=''):
     struct.pack_into('<I', h, 0x1C, 0x100 - 0x1C)      # loop: the whole track
     struct.pack_into('<I', h, 0x20, total)
     struct.pack_into('<I', h, 0x34, 0x100 - 0x34)
-    struct.pack_into('<I', h, 0x74, int(AY_CLOCK) | 0x40000000)    # two chips
+    struct.pack_into('<I', h, 0x74, int(AY_CLOCK) | (0 if one else 0x40000000))    # bit 30: two chips
     h[0x78] = 0x00                                      # AY8910
     h[0x79] = 0x01                                      # legacy output
     return bytes(h) + bytes(body) + gd3
 
 
 def read_ay_vgm(vgm):
-    """A VGM of ay_vgm back to the stream: the five voices from the tone
-    registers, a percussion hit where the drum volume of AY1 C rises over
-    its decay or its noise period changes."""
+    """A VGM of ay_vgm back to the stream: the voices from the tone
+    registers, a percussion hit where the drum volume rises over its decay or
+    its noise period changes. -> periods, volumes, drums, voices (5, or 3 for
+    a VGM of one AY, where channel C is a voice under MIX0 and a drum under
+    MIX1_DRUM)."""
+    one = not struct.unpack_from('<I', vgm, 0x74)[0] & 0x40000000
     off = 0x34 + struct.unpack_from('<I', vgm, 0x34)[0]
     regs = [[0] * 16, [0] * 16]; ticks = []; i = off
     while True:
@@ -209,15 +237,21 @@ def read_ay_vgm(vgm):
     periods = np.zeros((n, 5), int); vols = np.zeros((n, 5), int); drums = np.zeros(n, int)
     before = (0, 6)
     for t, (a, b) in enumerate(ticks):
+        b = a if one else b
         for c in range(5):
             r = a if c < 3 else b; ch = c % 3
             periods[t, c] = r[2 * ch] | r[2 * ch + 1] << 8; vols[t, c] = r[8 + ch]
         drum, noise = b[10], b[6]
+        if one:
+            drum, noise = (a[10] if a[7] == MIX1_DRUM else 0), a[6]
+            periods[t, 3:] = 0; vols[t, 3:] = 0
+            if drum:
+                vols[t, 2] = 0
         if drum and (drum > max(0, before[0] - 3) or noise != before[1]):
             drums[t] = 2 if (noise, drum) == SNARE else 1
             assert (noise, drum) in (SNARE, HAT), (t, noise, drum)
         before = (drum, noise)
-    return periods, vols, drums
+    return periods, vols, drums, 3 if one else 5
 
 
 def transcribe_tape(mono, rate):
@@ -493,39 +527,64 @@ def source(prefix, folder=ORIGINAL, suffix='.wav'):
     return found[0]
 
 
-def arrange(keys=()):
-    """Arrange the tracks anew from their recordings into assets/audio/music/ay."""
+def arrange(keys=(), kinds=('ay', 'ay1')):
+    """Arrange the tracks anew from their recordings: for TurboSound into
+    assets/audio/music/ay; for one AY into assets/audio/music/ay1 only the
+    barrel organ and the tape sound (the xDeviruchi tracks there are Codex's)."""
     import ay_fft_fit    # imports this module
-    AY_DIR.mkdir(parents=True, exist_ok=True)
     for prefix, allow_drums, is_tape in TRACKS:
         if keys and not any(prefix.startswith(k) or prefix.startswith('xDeviruchi-' + k) for k in keys):
             continue
         wav = source(prefix)
+        made = {}
         if prefix.startswith('xDeviruchi'):
-            data = ay_fft_fit.reduce_track(wav)
+            if 'ay' in kinds:
+                made['ay'] = ay_fft_fit.reduce_track(wav)
         else:
-            data = reduce_track(wav, allow_drums=allow_drums, is_tape=is_tape)
-        vgm = ay_vgm(data, wav.stem)
-        (AY_DIR / (wav.stem + '.vgm')).write_bytes(vgm)
-        print(f'{AY_DIR / (wav.stem + ".vgm")} {len(vgm)} B, stream {len(data)} B <- {wav.name}', flush=True)
+            five = reduce_track(wav, allow_drums=allow_drums, is_tape=is_tape)
+            made = {'ay': five, 'ay1': three_of_five(five)}
+        for kind in kinds:
+            if kind not in made:
+                continue
+            folder = AY_DIR if kind == 'ay' else AY1_DIR
+            folder.mkdir(parents=True, exist_ok=True)
+            vgm = ay_vgm(made[kind], wav.stem, kind == 'ay1')
+            (folder / (wav.stem + '.vgm')).write_bytes(vgm)
+            print(f'{folder / (wav.stem + ".vgm")} {len(vgm)} B, stream {len(made[kind])} B <- {wav.name}', flush=True)
+
+
+def three_of_five(data):
+    """The one-AY stream of a track reduce_track arranged (the barrel organ,
+    the tape sound): its channels 0..2 are lead, counter-melody and bass; the
+    two harmony voices are left out."""
+    ticks = list(decode(data))
+    p = np.array([[pv[0] for pv in v] for v, _ in ticks]); v = np.array([[pv[1] for pv in v] for v, _ in ticks])
+    return encode_stream(p, v, np.array([min(h, 2) for _, h in ticks]), 3)
 
 
 def build():
-    """Pack the arrangements of assets/audio/music/ay into Build/music0..9.bin."""
+    """Pack the arrangements into the game's streams: assets/audio/music/ay
+    into Build/music0..9.bin, assets/audio/music/ay1 into Build/one0..9.bin."""
     out = Path('Build')
     out.mkdir(exist_ok=True)
     for n, (prefix, _, _) in enumerate(TRACKS):
-        vgm = source(prefix, AY_DIR, '.vgm').read_bytes()
-        data = encode_stream(*read_ay_vgm(vgm))
-        assert ay_vgm(data, source(prefix, AY_DIR, '.vgm').stem) == vgm, f'{prefix}: the VGM is not one this tool writes'
-        target = out / f'music{n}.bin'
-        if not target.exists() or target.read_bytes() != data:
-            target.write_bytes(data)
-        print(f'{target} {len(data):5d} B ({(len(data)+16383)//16384} bank(s)) <- {source(prefix, AY_DIR, ".vgm").name}', flush=True)
+        for folder, name, one in ((AY_DIR, f'music{n}.bin', False), (AY1_DIR, f'one{n}.bin', True)):
+            path = source(prefix, folder, '.vgm')
+            vgm = path.read_bytes()
+            p, v, d, voices = read_ay_vgm(vgm)
+            assert (voices == 3) == one, f'{path}: a VGM of {"one" if voices == 3 else "two"} AY'
+            data = encode_stream(p, v, d, voices)
+            assert ay_vgm(data, path.stem, one) == vgm, f'{path}: the VGM is not one this tool writes'
+            target = out / name
+            if not target.exists() or target.read_bytes() != data:
+                target.write_bytes(data)
+            print(f'{target} {len(data):5d} B ({(len(data)+16383)//16384} bank(s)) <- {path.parent.name}/{path.name}', flush=True)
 
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['arrange']:
-        arrange(sys.argv[2:])
+        args = sys.argv[2:]
+        kinds = tuple(k for k in ('ay', 'ay1') if '--' + k in args) or ('ay', 'ay1')
+        arrange([a for a in args if not a.startswith('--')], kinds)
     else:
         build()

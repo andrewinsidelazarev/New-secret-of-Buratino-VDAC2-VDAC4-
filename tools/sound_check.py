@@ -1,9 +1,10 @@
 """Check every Z80 music tick against the independent stream decoders, including wraps,
-on the four kinds of machine the game tells apart:
+on the kinds of machine the game tells apart:
   YM2203 and General Sound (a ZX-MultiSound)   FM streams, General Sound effects
   General Sound, AY on the sound ports         AY streams, General Sound effects
   YM2203, no General Sound (a TurboSound FM)   FM streams, effects on the SSG part
-  neither                                      AY streams, AY effects"""
+  neither (TurboSound, two AY)                 AY streams, AY effects
+  one AY, no TurboSound                        three-voice AY streams, effects on its channel C"""
 import hashlib
 import json
 from pathlib import Path
@@ -249,12 +250,67 @@ def check_fm_only():
     m.call('sound')
     assert not m.ym and m.ay1[10]==extract(EFFECTS[1][1],EFFECTS[1][2])[0]>>12
 
+def check_one_ay():
+    """One AY, no TurboSound, no General Sound: the three-voice streams
+    (Build/oneN.bin) on A, B and C; a drum on C while the stream keeps C's
+    voice silent; an effect borrows C and gives it back; key M."""
+    m=Machine(one_ay=True)
+    assert m.val('ayOne')==1 and m.val('fmCard')==0 and m.val('gsOn')==0
+    assert bytes(m.m[sym['hudSound']:sym['hudSound']+4])==b'A1A1'
+    peak=0
+    for n in range(10):
+        data=Path(f'Build/one{n}.bin').read_bytes()
+        ticks=list(decode(data))
+        assert len(ticks)==len(list(decode(Path(f'Build/music{n}.bin').read_bytes()))),n
+        assert data[0]&7==7 and not data[0]&0x18,n
+        m.set('track',n)
+        drum=0;noise=None
+        for i,(voices,hit) in enumerate(ticks+ticks[:4]):
+            m.call('sound')
+            peak=max(peak,m.elapsed)
+            assert not any(v for _,v in voices[3:]),(n,i)
+            for c,(period,vol) in enumerate(voices[:2]):
+                assert m.ay[8+c]==vol and (not vol or m.ay[2*c]+256*m.ay[2*c+1]==period),(n,i,c)
+            if hit:noise,drum=(14,10) if hit&2 else (4,7)
+            period,vol=voices[2]
+            if drum:
+                assert vol==0 and m.ay[7]==0xdc and m.ay[10]==drum and m.ay[6]==noise,(n,i,drum,voices[2],m.ay)
+            else:
+                assert m.ay[7]==0xf8 and m.ay[10]==vol and (not vol or m.ay[4]+256*m.ay[5]==period),(n,i,voices[2],m.ay)
+            drum=max(0,drum-3)
+        assert not m.ay1,'nothing may reach a second chip'
+    # An effect borrows channel C; when it ends, C plays the music's voice again.
+    m.set('track',0)
+    for _ in range(30):m.call('sound')
+    frames=extract(EFFECTS[3][1],EFFECTS[3][2])
+    m.cpu.a=4
+    m.call('playSfx')
+    for step in frames:
+        m.call('sound')
+        assert m.ay[10]==step>>12,(step,m.ay)
+    m.call('sound')
+    # whatever tick the track is at, C is the music's: mixer F8 and C's
+    # registers as the player last wrote them for the stream
+    shadow=list(m.m[sym['voiceC']:sym['voiceC']+3])
+    assert m.ay[7]==0xf8 and [m.ay[4],m.ay[5],m.ay[10]]==shadow,(m.ay,shadow)
+    # Key M: silence, and an effect still plays on C.
+    key=lambda:(m.set('extraPressed',8),m.call('sound'),m.set('extraPressed',0))
+    key()
+    assert m.val('musicOff')==1
+    for _ in range(20):
+        m.call('sound')
+        assert not any(m.ay[r] for r in (8,9,10))
+    key()
+    assert m.val('musicOff')==0
+    print('one AY: A1A1, ten three-voice streams tick for tick, drums and an effect on C give it back, key M; peak',peak,'T',flush=True)
+
 def check():
     fm_report=check_multisound()
     check_gs_only()
     check_fm_only()
+    check_one_ay()
     m=Machine()
-    assert m.val('gsOn')==0 and m.val('fmCard')==0 and bytes(m.m[sym['hudSound']:sym['hudSound']+4])==b'AYAY'
+    assert m.val('gsOn')==0 and m.val('fmCard')==0 and m.val('ayOne')==0 and bytes(m.m[sym['hudSound']:sym['hudSound']+4])==b'AYAY'
     report=[]
     for n,key in enumerate(['01','07','05','08','03','06','10','02','Papa','ZX']):
         path=next(Path('assets/audio/music/original').glob(('xDeviruchi-' if key.isdigit() else '')+key+'*.wav'))
@@ -351,7 +407,7 @@ def check():
     m.frame()
     assert m.val('musicOff')==0
     Path('Build/frames/sound.json').write_text(json.dumps(dict(
-        spg_sha256=hashlib.sha256(Path('Build/Buratino.spg').read_bytes()).hexdigest(),
+        spg_sha256=hashlib.sha256(Path('Build/Buratino_VDAC2_4.spg').read_bytes()).hexdigest(),
         ticks_hz=FPS,tracks=report,effect_frames=effects,multisound_fm_tracks=fm_report),indent=2)+'\n')
 
 if __name__=='__main__':

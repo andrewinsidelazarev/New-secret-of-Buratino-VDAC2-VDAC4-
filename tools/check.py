@@ -6,7 +6,7 @@ import story
 
 sym={k:int(v,16) for k,v in (s.split(': EQU ') for s in Path('Build/game.sym').read_text().splitlines() if ': EQU ' in s)}
 def blocks():
-    data=Path('Build/Buratino.spg').read_bytes()
+    data=Path('Build/Buratino_VDAC2_4.spg').read_bytes()
     assert data[32:44]==b'SpectrumProg'
     banks={}
     pos=1024
@@ -70,12 +70,15 @@ class GeneralSound:
         else:self.last=value
 
 class Machine:
-    def __init__(self,gs=None,tsfm=False):
+    def __init__(self,gs=None,tsfm=False,one_ay=False):
         # gs = a GeneralSound card. tsfm: the AY ports hold two YM2203 (a
         # TurboSound FM, or with gs a ZX-MultiSound); self.ym logs what is
-        # written to them with an FM select.
+        # written to them with an FM select. one_ay: one AY, no TurboSound:
+        # the chip selects #FF and #FE only deselect it until the next
+        # register number, and everything lands in self.ay.
         self.gs=gs
         self.tsfm=tsfm
+        self.one_ay=one_ay
         self.ym=[]
         self.fm=False
         self.cpu=c=z80.Z80Machine()
@@ -118,7 +121,8 @@ class Machine:
     def write(self,port,value):
         if port==0x13af:self.cpu.set_memory_block(0xc000,self.banks[value])
         elif port==0xfffd:
-            if value==0xff:self.chip=0;self.fm=False
+            if value in (0xff,0xfe) and self.one_ay:self.chip=0;self.fm=False;self.reg=None
+            elif value==0xff:self.chip=0;self.fm=False
             elif value==0xfe:self.chip=1;self.fm=False
             elif value in (0xf8,0xf9) and self.tsfm:self.chip=value&1;self.fm=True
             elif value>=0xc0:self.reg=None     # no such register: an AY ignores it
@@ -275,7 +279,22 @@ def screenshots(m):
                 def sample(n):
                     return np.floor(((np.arange(n)+.5-n/2)/.9952+n/2)/4).astype(int)+2
                 expected=art[sample(768)[:,None],sample(1024)]
-                assert np.abs(expected-np.asarray(pic.convert('RGB'))).max()<=5, 'Title texture or palette mismatch'
+                got=np.asarray(pic.convert('RGB')).astype(np.int16)
+                # The label of the sound scheme in the top right corner (hud.asm
+                # schemeDraw): white letters of the ZX ROM font on black paper.
+                sx=2*(m.m[sym['schemeX']]|m.m[sym['schemeX']+1]<<8); sy=sym['SchemeY']; sr=sym['SchemeRight']
+                rom=np.asarray(Image.open('assets/fonts/zx48_rom_font.png'))[:,:,3]>0
+                a=m.m[sym['schemeName']]|m.m[sym['schemeName']+1]<<8
+                text=bytes(m.m[a:a+8]).split(b'\0')[0]+(b'+GS' if m.val('gsOn') else b'')
+                assert sx+32*len(text)==sr
+                box=(slice(sy,sy+32),slice(sx,sr))
+                label=np.zeros((32,sr-sx,3),np.int16)
+                for i,c in enumerate(text):
+                    glyph=rom[(c-32)*8:(c-32)*8+8].repeat(4,0).repeat(4,1)
+                    label[:,32*i:32*i+32][glyph]=255
+                assert np.abs(got[box]-label).max()<=5,'Sound scheme label mismatch'
+                expected[box]=label
+                assert np.abs(expected-got).max()<=5, 'Title texture or palette mismatch'
             pic.save('Build/'+name+'.png')
         save('title',m.frame())
         save('intro',m.frame(16))

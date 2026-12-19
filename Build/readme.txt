@@ -1,6 +1,8 @@
 ﻿НОВАЯ ТАЙНА БУРАТИНО
 Порт для ZX Evolution с конфигурацией TS-Conf и видеокартой на FT812
-(VDAC2 или VDAC4 в режиме Slot 1). Файл игры: Buratino.spg
+(VDAC2 или VDAC4 в режиме Slot 1). Файл игры: Buratino_VDAC2_4.spg
+Оригинал игры (Copper Feet):
+https://copperfeetgames.itch.io/the-new-secret-of-pinocchio
 
 Игра запускается из Wild Commander или любого загрузчика SPG.
 Внешние файлы ей не нужны.
@@ -78,12 +80,21 @@ I, Esc или кнопку 3.
   Что найдено                          Музыка      Эффекты
   ZX-MultiSound или TurboSound FM      FM          General Sound
   вместе с General Sound
-  General Sound без YM2203             два AY      General Sound
+  General Sound без YM2203             AY          General Sound
   TurboSound FM без General Sound      FM          SSG-часть YM2203
-  ничего из этого                      два AY      канал C второго AY
+  TurboSound (два AY)                  два AY      канал C второго AY
+  один AY, без TurboSound              один AY     канал C этого AY
+
+На одном AY музыка играет в три голоса; ударные и эффекты занимают
+канал C и на это время заглушают его голос.
+
+На заставке в правом верхнем углу написано, что найдено: TSFM (два
+YM2203), TS (TurboSound, два AY) или AY (один AY), и +GS, если есть
+General Sound, например TSFM+GS.
 
 Клавиша D показывает в конце первой строки замера четыре буквы: на чём
-играет музыка (FM или AY) и на чём эффекты (GS или AY), например FMGS.
+играет музыка (FM, AY или A1 - один AY) и на чём эффекты (GS, AY или
+A1), например FMGS или A1A1.
 
 
 СТРОКА ЗАМЕРА (клавиша D)
@@ -97,7 +108,9 @@ REN - сборка изображения, DL - его передача, ALL - �
 
 BURATINO: NEW SECRET
 A port for the ZX Evolution with the TS-Conf configuration and an FT812
-video card (VDAC2, or VDAC4 in Slot 1 mode). Game file: Buratino.spg
+video card (VDAC2, or VDAC4 in Slot 1 mode). Game file: Buratino_VDAC2_4.spg
+Original game (Copper Feet):
+https://copperfeetgames.itch.io/the-new-secret-of-pinocchio
 
 Start it from Wild Commander or any SPG loader. No other files needed.
 
@@ -145,5 +158,8 @@ inventory left and right choose an item, fire or button 3 return.
 
 SOUND
 The game finds the sound cards by itself: FM music on a ZX-MultiSound or
-TurboSound FM, two AY otherwise; effects on General Sound if there is
-one. Key D shows what it found, e.g. FMGS (music FM, effects GS).
+TurboSound FM, two AY on a TurboSound, three voices on a single AY;
+effects on General Sound if there is one. Key D shows what it found,
+e.g. FMGS (music FM, effects GS) or A1A1 (one AY).
+The title screen shows the scheme found in its top right corner: TSFM,
+TS (TurboSound, two AY) or AY (one AY), with +GS for General Sound.
