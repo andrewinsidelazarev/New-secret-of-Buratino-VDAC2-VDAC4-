@@ -2,9 +2,15 @@
 
 ![Заставка: TurboSound FM и General Sound найдены](docs/title.png)
 
+> ### Спасибо Вячеславу Медноногову!
+>
+> Copper Feet — это Вячеслав Медноногов. Огромное спасибо ему за все его игры: и за те, в которые мы играли на ZX Spectrum, и за «Новую тайну Буратино», с которой сделан этот порт. Без его игр не было бы и этого проекта.
+
 Запускаемый образ находится в `Build/Buratino_VDAC2_4.spg`. Это нативный порт на Z80 игры Copper Feet «Новая тайна Буратино» (The New Secret of Pinocchio) по материалам Android 1.0.2 R8 из переданного архива. Оригинал: https://copperfeetgames.itch.io/the-new-secret-of-pinocchio. В игре используются обе карты BU2, исходные атласы, диалоги на русском и английском языках и ключевые кадры анимаций Unity (по ним рассчитан шаг героя). Архив остаётся без изменений. Ресурсы разложены по типам в `assets`.
 
 ## Запуск
+
+Эмулятор Unreal-NG с моделями TS-Conf + VDAC2 и VDAC4: https://github.com/alfishe/unreal-ng. Готовые сборки для Windows, Linux и macOS — в выпуске continuous: https://github.com/alfishe/unreal-ng/releases/tag/continuous.
 
 В Unreal-NG запустите `run_unreal_ng.cmd` для TSL-VDAC2 или `run_unreal_ng.cmd vdac4` для TSL-VDAC4. Можно открыть SPG в уже настроенной модели вручную. Эмулятор по умолчанию ставит TurboSound FM и NeoGS. Чтобы послушать игру на другом наборе звуковых карт, запустите `py tools/run_cards.py ay`, `ay1`, `aygs`, `fm`, `fmgs` или `ms`: два AY, один AY, два AY с General Sound, TurboSound FM, TurboSound FM с General Sound, ZX-MultiSound. В режиме VDAC4 используется Slot 1. Внешние файлы ресурсов при запуске не нужны.
 
