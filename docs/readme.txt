@@ -3,6 +3,8 @@
 (VDAC2 или VDAC4 в режиме Slot 1). Файл игры: Buratino_VDAC2_4.spg
 Оригинал игры (Copper Feet):
 https://copperfeetgames.itch.io/the-new-secret-of-pinocchio
+Музыка - xDeviruchi, набор 8-Bit Fantasy & Adventure Music Pack:
+https://xdeviruchi.itch.io/8-bit-fantasy-adventure-music-pack
 
 Игра запускается из Wild Commander или любого загрузчика SPG.
 Внешние файлы ей не нужны.
@@ -118,6 +120,8 @@ A port for the ZX Evolution with the TS-Conf configuration and an FT812
 video card (VDAC2, or VDAC4 in Slot 1 mode). Game file: Buratino_VDAC2_4.spg
 Original game (Copper Feet):
 https://copperfeetgames.itch.io/the-new-secret-of-pinocchio
+Music by xDeviruchi, 8-Bit Fantasy & Adventure Music Pack:
+https://xdeviruchi.itch.io/8-bit-fantasy-adventure-music-pack
 
 Start it from Wild Commander or any SPG loader. No other files needed.
 
