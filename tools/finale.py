@@ -327,6 +327,9 @@ def w_of(zf):
 
 
 ZOOM_FRAMES = next(f for f in range(1, 200) if 2.0 - f * DT < 0)
+# Поздравление в строке над полем держится не меньше 10 секунд фазы B, потом
+# до первого очка (у Unity — только до первого очка, это 3-4 секунды).
+GREET_FRAMES = round(10 * FPS)
 W_MIN = w_of(ZOOM_FRAMES)
 
 
@@ -754,12 +757,14 @@ class Model:
         self.score = 0
         self.type1 = self.type2 = 0
         self.star_f = 0             # кадр мерцания звёзд (сдвиг полосы STAR)
+        self.greet = 0              # кадров, пока поздравление держится
         self.fx = finale_fx.FX()
 
     def begin_b(self):
         """Огонь закрыл №154: игра с подарками."""
         self.phase_b = True
         self.zf = 0
+        self.greet = GREET_FRAMES
 
     def rand(self, n):
         x = self.rng
@@ -782,6 +787,8 @@ class Model:
         self.type2 = 0 if s < 2001 else (s - 2000) // 4000 % 16
         if self.phase_b:
             self.zf = min(self.zf + 1, ZOOM_FRAMES)
+            if self.greet:
+                self.greet -= 1
             if press_left or press_right:
                 self.left = not press_right
         if not self.left:
@@ -988,7 +995,7 @@ class Model:
             if right:
                 res.append(0x2b000000)
             return res
-        if self.score_max >= 1:
+        if self.score_max >= 1 and not self.greet:
             s = self.score
             c = (YELLOW if s < self.score_max else CYAN) if s >= 1 else WHITE
             out += [0x04000000] + paper(3, 8) + paper(21, 8)
@@ -1067,7 +1074,7 @@ def emit(fragments, f_start, f_end, skin_base, star_ink):
     L.append('; Создано tools/finale.py: данные финала для src/finale.asm.')
     for k, v in [('FinFBase', f_start), ('FinFSize', f_end - f_start),
                  ('FinFLen', len(data['f'])), ('FinRLen', len(data['r'])),
-                 ('FinZoom', ZOOM_FRAMES), ('FinWMin', W_MIN), ('FinStep', HERO_STEP),
+                 ('FinZoom', ZOOM_FRAMES), ('FinGreet', GREET_FRAMES), ('FinWMin', W_MIN), ('FinStep', HERO_STEP),
                  ('FinWall', HERO_WALL), ('FinX0', HERO_X0 & 0xffff),
                  ('FinHeroY', HERO_Y & 0xffff), ('FinCatch', CATCH), ('FinTOfs', HERO_T_OFS),
                  ('FinLightStep', LIGHT_STEP), ('FinAngles', len(LEG_ANGLES)),

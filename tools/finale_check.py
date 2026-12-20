@@ -103,11 +103,12 @@ def same(m, md, where):
                rng=int.from_bytes(peek(m, 'fRng', 2), 'little'),
                light=int.from_bytes(peek(m, 'fLight', 2), 'little'),
                tree=[int.from_bytes(peek(m, 'fTree', 12)[3 * i:3 * i + 3], 'little') for i in range(4)],
-               type1=peek(m, 'fType1')[0], type2=peek(m, 'fType2')[0])
+               type1=peek(m, 'fType1')[0], type2=peek(m, 'fType2')[0],
+               greet=int.from_bytes(peek(m, 'fGreetT', 2), 'little'))
     want = dict(x=md.x, left=int(md.left), zf=md.zf, phase_b=int(md.phase_b), score=md.score,
                 score_max=md.score_max, accel=md.accel, gift=int(md.gift), gactive=int(md.gactive),
                 gxi=md.gxi, gtype=md.gtype, gy=md.gy, gv=md.gv, rng=md.rng, light=md.light,
-                tree=md.tree, type1=md.type1, type2=md.type2)
+                tree=md.tree, type1=md.type1, type2=md.type2, greet=md.greet)
     diff = {k: (got[k], want[k]) for k in want if got[k] != want[k]}
     assert not diff, (where, diff)
 
