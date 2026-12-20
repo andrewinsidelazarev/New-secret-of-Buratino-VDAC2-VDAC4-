@@ -234,3 +234,18 @@ Z80 снежинки не считает. Снегопад на весь пер�
 
 Сборщик генерирует общие константы для Z80 и упаковщика и останавливается при повторном назначении страницы. Тест загрузки читает фактические блоки SPG и сравнивает весь загруженный RAM_G с подготовленным образом.
 
+## Программы и источники, которые помогли сделать игру
+
+- [Unreal-NG](https://github.com/alfishe/unreal-ng) — эмулятор с моделями TS-Conf + VDAC2 и VDAC4 и встроенным эмулятором FT812 eve-emu: в нём проверены игра, все наборы звуковых карт и распаковка финала.
+- [sjasmplus](https://github.com/z00m128/sjasmplus) — ассемблер Z80.
+- [TSLib](https://github.com/DeadlyKom/TSLib) — библиотека для TS-Conf и FT812: обмен с FT812 по SPI.
+- bt8xxemu — эмулятор FT8xx/BT8xx от [Bridgetek](https://brtchip.com): эталонные кадры FT812.
+- [Verilator](https://verilator.org) — тестовый стенд растра VDAC (Slot 1), на котором проигрываются списки кадра из образа.
+- [z80](https://github.com/kosarev/z80) — эмулятор Z80 для Python: модель игры в проверках сборки.
+- [UnityPy](https://github.com/K0lb3/UnityPy) — извлечение графики, текстов и анимаций из Android-версии.
+- [Python](https://www.python.org), [Pillow](https://python-pillow.org) и [NumPy](https://numpy.org) — инструменты сборки, графика и звук.
+- [Wild Commander Improved](https://github.com/andrewinsidelazarev/Wild-Commander-Improved) — по его загрузчику SPG подобрана раскладка страниц образа.
+- [songscription.ai](https://www.songscription.ai/) — MIDI по записям музыки оригинала, основа аранжировок для AY.
+- ИИ-помощники: Claude Code (Anthropic), Codex (OpenAI), Antigravity (Google).
+
+Музыка оригинала — xDeviruchi.
