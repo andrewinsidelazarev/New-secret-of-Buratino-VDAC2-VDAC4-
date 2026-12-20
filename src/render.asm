@@ -100,7 +100,7 @@
 ;     Освободившийся бит 15 — младший бит физического X. Его ставит
 ;     worldVertex, когда мир надо сдвинуть на полточки (см. oddPixel).
 ;   * Y (переменная drawY и числа, которые подпрограммам lines, dialogAt
-;     и itemIcon передают в BC) хранится уже удвоенным, то есть прямо
+;     передают в BC) хранится уже удвоенным, то есть прямо
 ;     в физических точках. Например: тайл высотой 64 логические точки —
 ;     шаг drawY 128; нижняя панель начинается с Y = 512.
 ; Экран сверху вниз: 4 ряда тайлов по 128 физических точек (Y 0..511),
@@ -140,10 +140,11 @@
 ;          1 — игра: мир и нижняя панель с монетами и кнопками;
 ;          2 — сообщение: диалог поверх мира, страницы вступления или
 ;              «музыкальная шкатулка»;
-;          3 — инвентарь; если usePrompt не 0 — выбор предмета;
-;          4 — последнее сообщение игры (победа или проигрыш);
+;          3 — сумка: выбор предмета (меню №50);
+;          4 — последнее сообщение игры (победа или проигрыш; при победе
+;              за окном поздравления №154 — сцена финала, finale.asm);
 ;          5 — экран «Об игре» (авторы);
-;          6 — праздничный новогодний финал у театра «Молния».
+;          6 — финал у театра «Молния»: игра с подарками (finale.asm).
 ;        А также переменные игры: pixel (X героя), street, column, flags,
 ;        tick, actors, message и др. (game.asm).
 ; Выход: в буфере dl готовый список, последняя команда — DISPLAY;
@@ -151,6 +152,8 @@
 ; Портит: все регистры; переключает окно памяти PAGE3 (#C000-#FFFF).
 ; ----------------------------------------------------------------------------
 render:
+    xor a
+    ld (winCull),a          ; тайлы под окном сообщения пока не отбрасываем
     ld a,42
     ld (linePitch),a        ; шаг строк текста по умолчанию: 42 физ. точки
     ld de,dl                ; DE = начало буфера списка (#4200)
@@ -193,6 +196,15 @@ render:
 ; Здесь A всё ещё = mode (or a выше A не менял). StartDL только очищает
 ; экран чёрным и готовит рисование картинок; затем текст с Y = 280.
 .notTitle:
+    cp 6
+    jr z,.finale            ; финал, фаза B
+    cp 4
+    jr nz,.notFinale
+    ld a,(flags+60)
+    or a
+    ld a,4                  ; ld флаги не меняет
+    jr nz,.finale           ; победа: финал, фаза A
+.notFinale:
     cp 5                    ; cp: сравнить A с числом (Z = 1, если равно)
     jr nz,.scene
     emit StartDL, StartDLLen
@@ -200,26 +212,67 @@ render:
     call dialogAt
     jp .endDL
 
-; --- mode 3: выбор предмета без мира (если usePrompt не 0) ----------------
+; --- Финал (finale.asm): сцена у театра на весь экран, без нижней панели;
+; в фазе A (mode 4) поверх — окно поздравления №154 с палитрой игры.
+.finale:
+    emit StartDL, StartDLLen
+    ld hl,finDraw
+    call inFin              ; страница FinCodePage; DE — конец списка
+    ld a,(mode)
+    cp 6
+    jp z,.endDL
+    emit PalZeroDL, PalZeroDLLen
+    call window
+    jp .endDL
+
+; --- mode 3: сумка (меню №50 «Что решил использовать Буратино?») ---------
 .scene:
     cp 3
     jr nz,.testIntro
-    ld a,(usePrompt)
-    or a
-    jr z,.world             ; обычный инвентарь рисуется поверх мира
     call selectPanel
     jp .endDL
 
-; --- mode 2: страницы вступления рисуются без мира ------------------------
+; --- mode 2 и 4: сообщение ----------------------------------------------
+; Страницы вступления рисуются без мира. Шкатулка (msgTheatreMusic) — поверх
+; мира своей панелью (panel). Остальное — окно Unity (window.asm): если оно
+; закрывает всё игровое поле (0, 0, 32, 16), мир не нужен — только нижняя
+; панель и окно; иначе мир рисуется, но тайлы под окном пропускаются.
 .testIntro:
     cp 2
+    jr z,.message
+    cp 4
     jr nz,.world
+.message:
     call isIntro            ; флаг C = 1, если message — страница вступления
-    jr nc,.world
+    jr nc,.notIntro
     call introPanel
     jp .endDL
+.notIntro:
+    ld hl,(message)
+    ld bc,msgTheatreMusic
+    or a
+    sbc hl,bc
+    jr z,.world
+    call winLoad            ; заголовок окна -> winX..winSound
+    ld hl,(winX)            ; L = x, H = y
+    ld a,l
+    or h
+    jr nz,.partial
+    ld hl,(winW)            ; L = w, H = h
+    ld a,l
+    cp 32
+    jr nz,.partial
+    ld a,h
+    cp 16
+    jr nz,.partial
+    emit StartDL, StartDLLen
+    emit HudDL, HudDLLen
+    call window
+    jp .endDL
+.partial:
+    call winCullSet         ; границы окна для пропуска тайлов
 
-; --- Игровой мир (mode 1, 2, 3, 4, 6) --------------------------------------
+; --- Игровой мир (mode 1, 2, 3, 4) -----------------------------------------
 ; StartDL — 5 команд начала кадра:
 ;   #02000000 CLEAR_COLOR_RGB(0,0,0) — очищать чёрным;
 ;   #26000007 CLEAR(1,1,1)           — очистить экран;
@@ -239,29 +292,11 @@ render:
     and 15
     ld h,a
     ld (camera),hl
-    ; Затемняем подземелья зоны 3, пока не найдены очки ночного видения
-    ; Пьеро (флаг 22). DimDL переключает палитру на затемнённую копию;
-    ; основную палитру вернёт BasePaletteDL после актёров.
-    ld a,(mode)
-    cp 6
-    jr z,.festive
-    call getZoneBg          ; A = тип фона: 3 — подземелье
-    cp 3
-    jr nz,.lit
-    ld a,(flags+22)
-    or a
-    jr nz,.lit              ; очки есть — светло
-    emit DimDL, DimDLLen
-    jr .lit
-.festive:
-    ; Праздничное мигание в новогоднем финале у театра «Молния»: 16 кадров
-    ; тёплый оттенок FestiveDL (COLOR_RGB), 16 кадров без него.
-    ld a,(tick)             ; tick растёт на 1 каждый проход
-    and 16                  ; бит 4 счётчика меняется раз в 16 кадров
-    jr z,.lit
-    emit FestiveDL, FestiveDLLen
-.lit:
+    ; Темноту подземелья без очков делают сами тайлы (refresh, darkRow):
+    ; палитру не трогаем, как в Unity.
     call backdrop           ; дальний фон: небо, город, лес, школа...
+    xor a
+    call npcs               ; слой 0 — за тайлами (скелет первую секунду)
 
 ; --- Тайлы карты: 4 ряда по 9 столбцов --------------------------------------
 ; Тайл — квадрат 64x64 логические точки (128x128 физических). На экран
@@ -269,8 +304,18 @@ render:
 ; рисуем 9. TileSizeDL — общий размер 64x64 и CELL(0) для всех тайлов.
 ; rowBuf (game.asm) — 256 байт, номера тайлов текущей улицы: 4 ряда по 64
 ; столбца, тайл ряда r и столбца c лежит в rowBuf + r*64 + c.
-; На каждый тайл в список идут 20 байт: описатель (16) и вершина (4).
+; На каждый тайл в список идут описатель и вершина (4 байта). Из описателя
+; (16 байт) — всегда BITMAP_SOURCE, а LAYOUT и масштаб — только если они не
+; те же, что у прошлого тайла (tileDesc).
     emit TileSizeDL, TileSizeDLLen
+    ld a,255
+    ld (tileKey),a          ; раскладки ещё не было
+; Страница SkinCodePage (skin.asm) — в окно #C000 на всё время тайлов: там
+; быстрый проход тайлов tilesFast, таблица winterTab (зимой часть тайлов не
+; рисуется, бит 7) и зимние и новогодние спрайты skinPass.
+    ld a,SkinCodePage
+    ld bc,PAGE3
+    out (c),a
     ld hl,0
     ld (drawY),hl           ; первый ряд — у верхнего края экрана
 ; startX = -(camera mod 64): насколько первый тайл уходит за левый край.
@@ -293,6 +338,13 @@ render:
     add hl,hl
     ld a,h
     ld (first),a
+; Без окна сообщения — быстрый проход tilesFast (skin.asm), та же картинка.
+    ld a,(winCull)
+    or a
+    jr nz,.slowTiles
+    call tilesFast
+    jp .tilesDone
+.slowTiles:
     ld a,4
     ld (rowsLeft),a         ; рядов осталось
 .row:
@@ -302,7 +354,43 @@ render:
     ld (tileIndex),a
     ld a,9
     ld (colsLeft),a         ; столбцов осталось
+; Ряд целиком по высоте под окном сообщения? (cullTop <= drawY <= cullBottom)
+    xor a
+    ld (rowCull),a
+    ld a,(winCull)
+    or a
+    jr z,.tile
+    ld hl,(drawY)
+    ld bc,(cullTop)
+    or a
+    sbc hl,bc
+    jr c,.tile              ; ряд выше окна
+    ld hl,(cullBottom)
+    ld bc,(drawY)
+    or a
+    sbc hl,bc
+    jr c,.tile              ; ряд ниже края окна
+    ld a,1
+    ld (rowCull),a
 .tile:
+; Тайл целиком под окном (cullLo <= drawX <= cullHi) не рисуем: окно его
+; закроет, а список отображения короче.
+    ld a,(rowCull)
+    or a
+    jr z,.visible
+    ld hl,(drawX)
+    bit 7,h
+    jr nz,.visible          ; левее экрана
+    ld bc,(cullLo)
+    or a
+    sbc hl,bc
+    jr c,.visible
+    ld hl,(cullHi)
+    ld bc,(drawX)
+    or a
+    sbc hl,bc
+    jr nc,.blank
+.visible:
 ; HL = rowBuf + tileIndex. rowBuf выровнен по 256 байтам (align 256),
 ; поэтому старший байт адреса — high rowBuf, а младший — сам индекс.
     ld a,(tileIndex)
@@ -312,6 +400,29 @@ render:
     inc c                   ; номер 255 — пусто: inc даст 0 и флаг Z = 1
     jr z,.blank             ; (так проверяем 255, не трогая A)
     dec c                   ; вернуть номер
+; Зимой основу деревьев и тайлов, целиком закрытых зимним спрайтом, не
+; рисуем (Unity UpdateWinterSkinMap): winterTab[номер], бит 7.
+    ld a,(winterOn)
+    or a
+    jr z,.noSnow
+    ld h,high winterTab
+    ld l,c
+    bit 7,(hl)
+    jr nz,.blank
+.noSnow:
+; Тёмная улица (подземелье без очков, darkRow = 1): стены 0 и проход 226,
+; которые поставил refresh, рисуются чёрной дырой 127 (35129 в Unity).
+    ld a,(darkRow)
+    or a
+    jr z,.notDark
+    ld a,c
+    or a
+    jr z,.black
+    cp 226
+    jr nz,.notDark
+.black:
+    ld c,127
+.notDark:
 ; Анимированный тайл? curAnimTile[номер] = текущий кадр анимации из AnimDL
 ; или 255, если тайл не анимирован. Таблица тоже выровнена по 256.
     ld h,high curAnimTile
@@ -339,7 +450,7 @@ render:
     ld a,c
     ld hl,TileDL            ; обычный тайл: описатель номер C из TileDL
 .draw:
-    call descriptor         ; 16 байт описателя номер A из таблицы HL
+    call tileDesc           ; описатель номер A из таблицы HL
     ld hl,(drawX)
     call worldVertex        ; вершина; HL остаётся = drawX
     jr .step
@@ -362,7 +473,7 @@ render:
     ld (tileIndex),a
     ld hl,colsLeft
     dec (hl)                ; dec (hl) уменьшает байт в памяти, ставит Z
-    jr nz,.tile
+    jp nz,.tile             ; jp: до .tile дальше 127 байт
 ; Ряд готов: следующий ряд rowBuf (+64) и на 128 физических точек ниже.
     ld hl,first
     ld a,(hl)
@@ -375,13 +486,40 @@ render:
     ld hl,rowsLeft
     dec (hl)
     jp nz,.row              ; jp: до .row дальше, чем достаёт jr (127 байт)
-; Поверх тайлов — актёры, потом герой и нижняя панель. Перед героем
-; возвращаем основную палитру (могла быть затемнённая) и белый цвет.
-    call npcs
-    emit BasePaletteDL, BasePaletteDLLen
-    emit WhiteDL, WhiteDLLen
-    call drawHero
-    call panel
+.tilesDone:
+; Зимние и новогодние спрайты — над тайлами, под актёрами (skin.asm).
+    ld a,(winterOn)
+    ld hl,nyOn
+    or (hl)
+    call nz,skinPass        ; страница SkinCodePage уже в окне #C000
+; Поверх тайлов — актёры и герой в порядке sortingOrder Unity: дух,
+; Дуремар, Лиса и Карабас (14..19) — под героем, когда он стоит или идёт
+; (корпус 20); полиция 21, шипы 22, паук и скелет 24, череп 25 — над ним.
+; Герой, лезущий вверх (корпус 15), — под всеми, вниз (26) — над всеми.
+; pose: 0..17 стоит или идёт, 18..21 вверх, 22..25 вниз.
+    ld a,(pose)
+    cp 18
+    jr c,.heroMid
+    cp 22
+    call c,heroLayer        ; вверх: герой раньше всех актёров
+.heroMid:
+    ld a,1
+    call npcs               ; слой 1 — под героем
+    ld a,(pose)
+    cp 18
+    call c,heroLayer        ; стоит или идёт
+    ld a,2
+    call npcs               ; полиция
+    ld a,3
+    call npcs               ; шипы
+    ld a,4
+    call npcs               ; паук и скелет
+    ld a,5
+    call npcs               ; череп
+    ld a,(pose)
+    cp 22
+    call nc,heroLayer       ; вниз: герой поверх всех
+    call panel              ; HudDL сам переключит палитру на интерфейсную
 ; Конец списка: команда DISPLAY = 4 нулевых байта. DE остаётся за ней —
 ; hud.asm при надобности отступит на 4 байта и допишет своё.
 .endDL:
@@ -421,7 +559,7 @@ render:
 ;   (2 или 5 плюс walkBody 0..2); 8, 9 — лестница вверх; 10, 11 — вниз.
 ; Вход:  pose — 0, 1 стоит; 2..9 идёт вправо; 10..17 идёт влево;
 ;        18..21 лезет вверх; 22..25 спускается; heroX, heroY, walkBody;
-;        flags+59 — облик «Супер Буратино»; DE.
+;        flags+30 (бит 1: Сувенир использован) — облик «Супер Буратино»; DE.
 ; Выход: DE сдвинут за команды героя.
 ; Портит A, BC, HL, флаги; окно PAGE3 остаётся на странице движения.
 ; Вызывает: render.
@@ -475,10 +613,10 @@ drawHero:
     jr c,.skin
     inc b                   ; |heroY| >= 86 — второй кадр лестницы
 .skin:
-; Облик «Супер Буратино» (флаг 59): записи на 11 страниц дальше,
+; Облик «Супер Буратино» (U30, №156): записи на 11 страниц дальше,
 ; описатели туловища — на 12 дальше.
-    ld a,(flags+59)
-    or a
+    ld a,(flags+30)
+    and 2                   ; Сувенир использован (U30): новый облик
     jr z,.base
     ld a,h
     add a,11
@@ -588,10 +726,14 @@ getZoneBg:
 ;   +1 db  байтов маски на кадр, (N+7)/8;
 ;   +2 dw  адрес маски кадра 0 в окне #C000 страницы SkyPage (#65);
 ;   +4 dd  команда COLOR_RGB — цвет звёзд;
-;   +8     N слов VERTEX2F — места звёзд, уже в физических точках.
+;   +8     слова VERTEX2F — места звёзд, уже в физических точках; их по 8
+;          на байт маски, лишние в конце никогда не видны (бит маски 0).
 ; Маски: на каждый из 512 кадров по (N+7)/8 байт; бит i = 1 — звезда i
 ; в этом кадре видна. Номер кадра — skyFrame mod 512, поэтому рисунок
 ; мерцания повторяется через 512 кадров.
+; Видна девятая из десяти звёзд, поэтому слово каждой звезды копируется в
+; список сразу (4 команды ldi), а если бит маски 0 — указатель списка DE
+; отступает на 4 байта назад, и следующая звезда ляжет на её место.
 ; Вход:  HL = адрес заготовки, DE. Выход: DE сдвинут; в конце снова
 ;        белый цвет (WhiteDL).
 ; Портит A, BC, HL, IX, флаги; окно PAGE3 = SkyPage.
@@ -604,10 +746,10 @@ stars:
     ld a,SkyPage
     ld bc,PAGE3
     out (c),a               ; маски звёзд видны с адреса #C000
-    ld a,(hl)
-    ld (starCount),a        ; сколько звёзд осталось разобрать
-    inc hl
+    inc hl                  ; число звёзд не нужно: их по 8 на байт маски
     ld b,(hl)               ; B = байтов маски на кадр
+    ld a,b
+    ld (starCount),a        ; сколько байтов маски осталось
     inc hl
     push de                 ; DE нужен для счёта — спрячем указатель записи
     ld e,(hl)
@@ -634,33 +776,27 @@ stars:
 .byte:
     ld a,(ix+0)             ; следующие 8 бит маски
     inc ix
-    ld b,8                  ; B — счётчик бит в байте
-.bit:
-    rrca                    ; младший бит A уходит во флаг C
-    jr nc,.hidden           ; бит 0 — звезда в этом кадре не видна
-    push bc                 ; ldir портит BC, а в B счётчик бит
-    ld bc,4
-    ldir                    ; звезда видна: копируем её VERTEX2F
-    pop bc
-    jr .advance
-.hidden:
-    inc hl                  ; пропускаем её 4 байта
-    inc hl
-    inc hl
-    inc hl
-.advance:
-    ld c,a                  ; спрятать сдвигаемую маску: A нужен для счёта
+    ld bc,32                ; 8 звёзд по 4 байта: ldi считает BC вниз
+.star:
+    ldi                     ; слово звезды — в список
+    ldi
+    ldi
+    ldi                     ; флаг P/V = 1, пока BC не 0
+    rrca                    ; бит звезды — во флаг C (P/V не меняется)
+    jr c,.shown
+    dec de                  ; звезда не видна: её слово снова свободно
+    dec de
+    dec de
+    dec de
+.shown:
+    jp pe,.star             ; ещё звёзды этого байта (P/V = 1)
     ld a,(starCount)
     dec a
     ld (starCount),a
-    jr z,.done              ; все звёзды разобраны
-    ld a,c
-    djnz .bit               ; ещё биты в этом байте
-    jr .byte
-.done:
+    jr nz,.byte             ; ещё байты маски
     emit WhiteDL, WhiteDLLen
     ret
-starCount: db 0             ; счётчик звёзд для stars
+starCount: db 0             ; stars: сколько байтов маски осталось
 
 ; ----------------------------------------------------------------------------
 ; backdrop — дальний фон за тайлами, с параллаксом: фон движется медленнее
@@ -758,6 +894,16 @@ backdrop:
     ld ix,DungMag0DL
     ld iy,DungMag1DL
 .red:
+    ; Когда в блоке R наряды (upload.asm), подземелье лежит на месте школы
+    ; (slotHolds = 1): описатели ...SDL идут в Build/video.inc на одном
+    ; расстоянии от обычных.
+    ld a,(slotHolds)
+    or a
+    jr z,.dungPlace
+    ld bc,DungRed0SDL-DungRed0DL
+    add ix,bc
+    add iy,bc
+.dungPlace:
     ld hl,(pixel)           ; центр фона = pixel/4
     srl h
     rr l
@@ -798,57 +944,172 @@ backdrop:
     ld a,0
     sbc a,h
     ld h,a
-    push hl
+; Картинку из двух половин (IX — слева, IY — справа) рисуем полосами по 128
+; логических точек и только те, что видны: ядро FPGA тратит такты строки на
+; всю ширину картинки, даже если она за краем экрана. Фрагмент половины
+; (28 байт): SOURCE, LAYOUT, A, E, SIZE_H, SIZE, CELL. Общие LAYOUT, A и E
+; берём у левой, размер — 256 физ. точек на высоту половины, а у каждой
+; полосы свой SOURCE: начало половины + номер полосы * A байт (A = 64 —
+; точка картинки на 2 логические, 128 — на одну; полоса = A точек картинки).
+    ld (bdX),hl
     push ix
-    pop hl                  ; HL = IX — фрагмент левой половины
-    ld bc,City0DLLen        ; все фрагменты половин фона одной длины (28 байт)
-    ldir
     pop hl
-    call vertex             ; левая половина в (X0, drawY)
-    ld bc,512
-    add hl,bc
-    push hl
+    inc hl
+    inc hl
+    inc hl
+    inc hl                  ; SOURCE пропускаем
+    ld bc,12
+    ldir                    ; LAYOUT, A, E
+    xor a
+    ld (de),a               ; SIZE_H(0): обе стороны меньше 512
+    inc de
+    ld (de),a
+    inc de
+    ld (de),a
+    inc de
+    ld a,#29
+    ld (de),a
+    inc de
+    ld a,(ix+20)            ; SIZE: высота как у половины (биты 0..8),
+    ld (de),a               ; ширина 256 (бит 17)
+    inc de
+    ld a,(ix+21)
+    and 1
+    ld (de),a
+    inc de
+    ld a,2
+    ld (de),a
+    inc de
+    ld a,8
+    ld (de),a
+    inc de
+    ld bc,8
+    add hl,bc               ; HL был на SIZE_H фрагмента: пропускаем SIZE_H и SIZE
+    ld c,4
+    ldir                    ; CELL(0)
+    ld a,(ix+8)
+    ld (bdStep),a           ; A: шаг SOURCE на полосу
+    push ix
+    pop hl
+    ld b,8                  ; 8 полос: 4 у левой половины, 4 у правой
+.slice:
+    ld a,b
+    cp 4                    ; с пятой полосы — правая половина
+    jr z,.right
+    cp 8
+    jr nz,.same
+.right:
+    ld a,(hl)               ; начало половины (3 байта SOURCE)
+    ld (bdBase),a
+    inc hl
+    ld a,(hl)
+    ld (bdBase+1),a
+    inc hl
+    ld a,(hl)
+    ld (bdBase+2),a
     push iy
+    pop hl                  ; к пятой полосе HL = IY
+.same:
+    push bc
+    push hl
+    ; Видна, если -128 < X < 512: X + 127 от 0 до 638.
+    ld hl,(bdX)
+    ld bc,127
+    add hl,bc
+    bit 7,h
+    jr nz,.hidden
+    ld bc,639
+    or a
+    sbc hl,bc
+    jr nc,.hidden
+    ld hl,(bdBase)
+    ld a,l
+    ld (de),a               ; SOURCE(начало полосы)
+    inc de
+    ld a,h
+    ld (de),a
+    inc de
+    ld a,(bdBase+2)
+    ld (de),a
+    inc de
+    ld a,1
+    ld (de),a
+    inc de
+    ld hl,(bdX)
+    call vertex             ; полоса в (X, drawY)
+.hidden:
+    ; Следующая полоса: X += 128, SOURCE += шаг.
+    ld hl,(bdX)
+    ld bc,128
+    add hl,bc
+    ld (bdX),hl
+    ld hl,(bdBase)
+    ld a,(bdStep)
+    ld c,a
+    ld b,0
+    add hl,bc
+    ld (bdBase),hl
+    ld a,(bdBase+2)
+    adc a,0
+    ld (bdBase+2),a
     pop hl
-    ld bc,City1DLLen
-    ldir
-    pop hl
-    jp vertex               ; правая половина в (X0 + 512, drawY)
+    pop bc
+    djnz .slice
+    ret
+bdX: dw 0                   ; backdrop: X текущей полосы (логич.)
+bdBase: ds 3                ;   SOURCE текущей полосы
+bdStep: db 0                ;   шаг SOURCE на полосу
 
 ; ----------------------------------------------------------------------------
-; npcs — нарисовать актёров (противников и других персонажей) улицы.
-; Таблица actors (game.asm): до 6 записей по 8 байт:
+; heroLayer — нарисовать героя между проходами актёров: основная палитра
+; и белый цвет, затем drawHero. Портит A, BC, HL, флаги.
+; ----------------------------------------------------------------------------
+heroLayer:
+    emit BasePaletteDL, BasePaletteDLLen
+    emit WhiteDL, WhiteDLLen
+    jp drawHero
+
+; ----------------------------------------------------------------------------
+; npcs — нарисовать актёров (противников и других персонажей) одного слоя.
+; Вход: A — слой (биты 0..2 байта +3 записи; см. enterRow в game.asm).
+; Таблица actors (game.asm): ActorSlots записей по ActorSize байт:
 ;   +0,+1  X в мире (логические точки, 0..4095);
-;   +2     тип (0 — конец списка): 9 лиса Алиса, 12 Карабас-Барабас,
-;          14 полицейский, 18 череп, 21 паук, 22 Железный Дровосек
-;          с топором, 27 скелет, 29 привидение; прочие (например, 20 —
-;          шипы) рисуются кадром 8;
-;   +3     скорость по X со знаком; бит 7 = 1 — идёт влево (у черепа
-;          сторону выбирает бит 5);
-;   +4..+6 параметры маршрута (здесь не нужны);
+;   +2     тип (0 — место свободно): 9 лиса Алиса, 12 Карабас-Барабас,
+;          14 полицейский, 18 череп, 20 шипы, 21 паук, 22 Дуремар
+;          с топором, 27 скелет, 29 привидение;
+;   +3     бит 7 = 1 — смотрит влево; биты 0..2 — слой рисования;
+;   +4     у черепа — кадр секунды 0..58 (смена картинки);
 ;   +7     смещение по Y со знаком, в единицах по 2 логические точки.
 ; Спрайты двух видов:
 ;   малые 80x80 логических точек — ActorsDL (размер) и описатель из ActorDL,
 ;     11 кадров: 0, 1 полицейский влево; 2, 3 вправо; 4, 5 череп влево;
 ;     6, 7 вправо; 8 шипы; 9 паук; 10 скелет.
+;     Центр спрайта по Y = 384 + 4*смещение (физ.) — это высота Unity
+;     y = -смещение/32 тайла: земля (y = 0) — верх нижнего ряда тайлов.
 ;     Вершина: X - 40, Y = 304 + 4*смещение (физ.);
 ;   высокие 112x144 — TallSizeDL и описатель из TallDL, 34 кадра:
 ;     0..7 Карабас, 8..15 Алиса, 16..23 Дровосек спокойный, 24..31 злой,
 ;     32, 33 привидение. В каждой восьмёрке 0..3 — шаги вправо, 4..7 — те
 ;     же картинки, а отражает их влево команда TallFlipDL.
 ;     Вершина: Y = 176 + 4*смещение (у привидения 100 + 4*смещение).
-; Вход:  actors, camera, tick, pixel, DE. Выход: DE сдвинут.
-; Портит A, BC, HL, IX, IY, флаги; меняет count и drawY.
+; Вход:  A — слой, actors, camera, pixel, DE. Выход: DE сдвинут.
+; Портит A, BC, HL, IX, IY, флаги; меняет count, npcLayer и drawY.
 ; Вызывает: render.
 ; ----------------------------------------------------------------------------
 npcs:
+    ld (npcLayer),a
     ld ix,actors            ; IX — на текущей записи; (ix+n) — её байт n
-    ld a,6
+    ld a,ActorSlots
     ld (count),a
 .again:
     ld a,(ix+2)
     or a
-    ret z                   ; тип 0 — актёров больше нет
+    jp z,.skip              ; тип 0 — место свободно
+    ld a,(ix+3)
+    and 7
+    ld hl,npcLayer
+    cp (hl)
+    jp nz,.skip             ; другой слой
     ld l,(ix+0)
     ld h,(ix+1)
     ld bc,(camera)
@@ -872,13 +1133,13 @@ npcs:
     push hl                 ; X сохраним на стеке до .place
     ld a,(ix+2)
     cp 12
-    jr z,.karabas
+    jp z,.karabas
     cp 9
-    jr z,.fox
+    jp z,.fox
     cp 22
     jp z,.axe
     cp 29
-    jr z,.ghost
+    jp z,.ghost
     cp 14
     jr z,.cop
     cp 18
@@ -895,26 +1156,65 @@ npcs:
     ld a,8
     jr .small
 .cop:
-; Полицейский: фаза шага — бит 4 X (меняется каждые 16 точек пути).
-; Четыре rrca сдвигают байт по кругу на 4 бита вправо.
+; Полицейский (Unity, UpdateUnit): второй кадр шага, когда дробная часть
+; x / 0,75 тайла больше 0,5, то есть X mod 48 > 24 точек. X mod 48 =
+; (X mod 16) + 16 * ((X / 16) mod 3); остаток от деления на 3 считаем
+; сложением цифр: 16 и 4 дают остаток 1 при делении на 3.
+    ld l,(ix+0)
+    ld h,(ix+1)
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl               ; H = X / 16 (0..255)
+    ld a,h
+    and 15
+    ld b,a
+    ld a,h
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    add a,b                 ; 0..30, тот же остаток от 3
+    ld b,a
+    and 3
+    ld c,a
+    ld a,b
+    rrca
+    rrca
+    and 15
+    add a,c                 ; 0..10
+.mod3:
+    cp 3
+    jr c,.mod3done
+    sub 3
+    jr .mod3
+.mod3done:
+    ; A = (X / 16) mod 3; X mod 48 > 24 <=> A = 2 или (A = 1 и X mod 16 > 8)
+    cp 2
+    ld b,1
+    jr z,.copFrame
+    dec a
+    ld b,0
+    jr nz,.copFrame
     ld a,(ix+0)
-    rrca
-    rrca
-    rrca
-    rrca
-    and 1
+    and 15
+    cp 9
+    jr c,.copFrame
+    inc b
+.copFrame:
+    ld a,b
     jr .side
 .skull:
-; Череп: кадр меняется каждые 16 тиков (бит 4 tick); 4, 5 — влево,
-; 6, 7 — вправо (бит 5 байта +3 = 0).
-    ld a,(tick)
-    rrca
-    rrca
-    rrca
-    rrca
-    and 1
-    add a,4
-    bit 5,(ix+3)
+; Череп: первую треть секунды кадр 19 (5 или 7), потом 18 (4 или 6):
+; в Unity (t mod 1) > 1/3 — спрайт 18. Влево (бит 7) — 4, 5, вправо — 6, 7.
+    ld a,(ix+4)
+    cp 20
+    ld a,4
+    jr nc,.skullSide
+    inc a
+.skullSide:
+    bit 7,(ix+3)
     jr nz,.small
     add a,2
     jr .small
@@ -1038,7 +1338,7 @@ npcs:
     ; (в нём есть BITMAP_TRANSFORM_A), а C в описателе нет.
     emit ResetCDL, ResetCDLLen
 .skip:
-    ld bc,8
+    ld bc,ActorSize
     add ix,bc               ; следующая запись actors
     ld hl,count
     dec (hl)
@@ -1054,7 +1354,7 @@ npcs:
 ; растянуть в 4 раза, 128 — в 2 раза и т. п.).
 ; Вход:  A = номер (0..255), HL = начало таблицы (TileDL, AnimDL...), DE.
 ; Выход: DE += 16. A не меняется. Портит BC (= 0), HL, флаги.
-; Вызывают: render, drawHero, npcs, itemIcon, selectPanel.
+; Вызывают: render, drawHero, npcs, selectPanel.
 ; ----------------------------------------------------------------------------
 descriptor:
 ; BC = A*16. «sla c / rl b» — 16-битный сдвиг BC влево на бит (умножение
@@ -1074,6 +1374,47 @@ descriptor:
     ld bc,16
     ldir
     ret
+; ----------------------------------------------------------------------------
+; tileDesc — описатель тайла номер A из таблицы HL (TileDL, AnimDL,
+; LangTileDL), но без повторов. Описатель — 4 слова: BITMAP_SOURCE, LAYOUT,
+; TRANSFORM_A, TRANSFORM_E. У тайлов всего несколько раскладок (размер и
+; масштаб), и их различает ключ — байт 4 xor байт 6 описателя (байты 0 и 2
+; слова LAYOUT; это проверяет tools/video.py). Если ключ тот же, что у
+; прошлого тайла (tileKey), слова 1..3 в FT812 уже стоят: в список идёт одно
+; слово BITMAP_SOURCE. Картинка та же, а список на 12 байт короче.
+; Вход: A, HL, DE. Выход: DE += 4 или 16. Портит A, BC, HL, флаги.
+; Вызывают: render и tilesFast (skin.asm); перед тайлами tileKey = 255.
+; ----------------------------------------------------------------------------
+tileDesc:
+    ld b,h
+    ld c,l                  ; BC = таблица
+    ld l,a
+    ld h,0
+    add hl,hl
+    add hl,hl
+    add hl,hl
+    add hl,hl               ; HL = номер * 16
+    add hl,bc               ; HL = описатель
+    ldi
+    ldi
+    ldi
+    ldi                     ; BITMAP_SOURCE
+    ld a,(hl)               ; байт 4
+    inc hl
+    inc hl
+    xor (hl)                ; xor байт 6 — ключ раскладки
+    dec hl
+    dec hl
+    ld b,a
+    ld a,(tileKey)
+    cp b
+    ret z                   ; та же — LAYOUT и масштаб уже стоят
+    ld a,b
+    ld (tileKey),a
+    ld bc,12
+    ldir                    ; LAYOUT, TRANSFORM_A, TRANSFORM_E
+    ret
+
 ; ----------------------------------------------------------------------------
 ; worldVertex — вершина для предметов мира (тайлы, актёры).
 ; Исходный комментарий: «Бит 15 VERTEX2F — младший бит физического X.
@@ -1134,29 +1475,37 @@ packVertex:
 
 ; ----------------------------------------------------------------------------
 ; panel — нижняя часть экрана поверх мира, в зависимости от mode:
-;   3 — bagPanel (инвентарь);
 ;   1 — .headsUp: нижняя панель, очки, монеты, кнопки управления;
 ;   2 и сообщение msgTheatreMusic — «шкатулка» с текстом про музыку;
-;   иначе (2, 4, 6) — dialogPanel (текст сообщения).
+;   иначе (2, 4) — нижняя панель и окно сообщения; в финале (mode 4 с
+;   флагом 60 — пустые кадры заливки, upload.asm) — только окно.
 ; Вход:  mode, message, DE. Выход: DE сдвинут.
 ; Портит A, BC, HL, IX, IY, флаги; меняет drawY, count, linePitch.
 ; Вызывает: render. selectPanel прыгает прямо в panel.controls.
 ; ----------------------------------------------------------------------------
 panel:
     ld a,(mode)
-    cp 3
-    jp z,bagPanel           ; jp вместо call: bagPanel сам вернётся в render
     cp 1
     jr z,.headsUp
-    cp 2
-    jp nz,dialogPanel
 ; Сравнение 16-битных чисел: в Z80 нет «cp hl,bc», поэтому вычитаем
 ; (or a сбрасывает флаг C, sbc hl,bc) и смотрим флаг Z — равны ли.
     ld hl,(message)
     ld bc,msgTheatreMusic
     or a
     sbc hl,bc
-    jp nz,dialogPanel
+    jr z,.musicBox
+; Сообщение (mode 2, 4): нижняя панель без монет и кнопок, поверх — окно.
+; Финал (mode 4 с флагом 60) нижней панели не показывает.
+    ld a,(mode)
+    cp 4
+    jr nz,.hud
+    ld a,(flags+60)
+    or a
+    jp nz,window
+.hud:
+    emit HudDL, HudDLLen
+    jp window
+.musicBox:
 ; Шкатулка: нижняя панель, рамка MusicBoxDL, текст с Y = 192 через 32.
     emit HudDL, HudDLLen
     emit MusicBoxDL, MusicBoxDLLen
@@ -1267,80 +1616,65 @@ zxColors:
     dd #04000000,#040000c1,#04c10000,#04c100c1,#0400c100,#0400c1c1,#04c1c100,#04c1c1c1
 
 ; ----------------------------------------------------------------------------
-; itemIcon — значок текущего предмета (item), 64x64 логические точки.
-; Вход:  HL = X (логич.), BC = Y (физ.), item, DE. Выход: DE сдвинут.
-; Портит A, BC, HL, флаги; меняет drawY.
-; Вызывает: bagPanel.
-; ----------------------------------------------------------------------------
-itemIcon:
-    ld (drawY),bc
-    push hl
-    emit TileSizeDL, TileSizeDLLen  ; размер 64x64 и CELL(0), как у тайла
-    ld a,(item)
-    ld c,a
-    ld b,0
-    ld hl,icons             ; icons[item] — номер значка в IconsDL
-    add hl,bc
-    ld a,(hl)
-    ld hl,IconsDL
-    call descriptor
-    pop hl
-    jp vertex
-
-; ----------------------------------------------------------------------------
-; bagPanel — инвентарь (mode 3): значок предмета в (224, Y 518), название
-; жёлтым с Y = 648 и белая подсказка msgInvHint («Влево и вправо для
-; выбора. Огонь для выхода.») с Y = 684.
-; Вход: item, DE. Выход: DE сдвинут. Портит всё, кроме DE.
-; Вызывает: panel (переходом jp).
-; ----------------------------------------------------------------------------
-bagPanel:
-    ld bc,518
-    ld hl,224
-    call itemIcon
-    emit FontDL, FontDLLen
-    emit YellowDL, YellowDLLen
-; names — таблица адресов названий, по 2 байта на предмет: берём слово
-; номер item. Слово в памяти — младший байт, потом старший.
-    ld a,(item)
-    add a,a                 ; *2
-    ld c,a
-    ld b,0
-    ld hl,names
-    add hl,bc
-    ld a,(hl)
-    inc hl
-    ld h,(hl)
-    ld l,a                  ; HL = адрес названия
-    ld bc,648
-    call lines
-    emit WhiteDL, WhiteDLLen
-    ld hl,msgInvHint
-    ld bc,684
-    jp lines
-; ----------------------------------------------------------------------------
-; selectPanel — экран выбора предмета (mode 3 и usePrompt не 0), без мира:
-; нижняя панель, рамки SelectItemDL, в правой рамке вариант «Ничего»
-; (по-русски — значок 1 из IconsDL, по-английски — табличка None из
-; NoneEnDL) в точке (400, Y 192), зелёный вопрос msgSelectItem с Y = 224
-; через 32 и кнопки управления внизу (код panel.controls).
-; Вход: language, DE. Выход: DE сдвинут. Портит всё, кроме DE.
-; Вызывает: render.
+; selectPanel — сумка (mode 3), меню №50 оригинала, без мира: нижняя панель,
+; рамки SelectItemDL, в правой рамке значок того, на чём стоит курсор
+; (item; 0 — «ничего»: по-русски значок 1 из IconsDL, по-английски табличка
+; None из NoneEnDL; после отказа, bagRefused, — знак вопроса IconQuestion)
+; в точке (400, Y 192), зелёный вопрос msgSelectItem с Y = 224 через 32
+; и кнопки управления внизу (код panel.controls).
+; Вход: item, bagRefused, language, DE. Выход: DE сдвинут.
+; Портит всё, кроме DE. Вызывает: render.
 ; ----------------------------------------------------------------------------
 selectPanel:
     emit StartDL, StartDLLen
     emit HudDL, HudDLLen
     emit SelectItemDL, SelectItemDLLen
     emit TileSizeDL, TileSizeDLLen
+    ld a,(bagRefused)
+    or a
+    ld a,IconQuestion
+    jr nz,.icon             ; отказ — знак вопроса
+    ld a,(item)
+    or a
+    jr nz,.item
     ld a,(language)
     or a
-    jr nz,.english
-    ld a,1
+    jr z,.item              ; по-русски «ничего» — значок icons[0] = 1
+    emit NoneEnDL, NoneEnDLLen  ; описатель английской таблички None
+    jr .none
+.item:
+    ld a,(item)
+    ld c,a
+    ld b,0
+    ld hl,icons             ; icons[item] — номер значка в IconsDL
+    add hl,bc
+    ld a,(hl)
+.icon:
+; В английской версии у четырёх значков (букварь, азбука, 1000 монет,
+; абонемент) своя картинка с английской надписью (butrans00, IconsEnDL):
+; itemEn — их номера в IconsDL (story.py, ITEM_EN).
+    ld c,a
+    ld a,(language)
+    or a
+    jr z,.ruIcon
+    ld hl,itemEn
+    ld b,ItemEnCount
+.findEn:
+    ld a,(hl)
+    cp c
+    jr z,.enIcon
+    inc hl
+    djnz .findEn
+.ruIcon:
+    ld a,c
     ld hl,IconsDL
     call descriptor
     jr .none
-.english:
-    emit NoneEnDL, NoneEnDLLen  ; описатель английской таблички None
+.enIcon:
+    ld a,ItemEnCount
+    sub b                   ; номер найденного в itemEn
+    ld hl,IconsEnDL
+    call descriptor
 .none:
     ld hl,192
     ld (drawY),hl
@@ -1427,7 +1761,7 @@ BlackDLLen equ 4
 ; dialogPanel — текст сообщения внизу экрана, с Y = 544.
 ; dialogAt — то же, но с любой высоты: BC = Y (физ.). Экран «Об игре»
 ; (mode 5) вызывает его с Y = 280.
-; Текст message белый (в праздничном финале, mode 6, — жёлтый). На 180
+; Текст message белый. На 180
 ; физ. точек ниже начала текста — голубая подсказка: msgNext («ОГОНЬ >»),
 ; если сообщение продолжается на следующей странице (lines вернул A = 253),
 ; иначе msgMore («ОГОНЬ»).
@@ -1439,14 +1773,7 @@ dialogPanel:
 dialogAt:
     push bc                 ; Y понадобится дважды
     emit FontDL, FontDLLen
-    ld a,(mode)
-    cp 6
-    jr z,.goldDlg
     emit WhiteDL, WhiteDLLen
-    jr .drawDlg
-.goldDlg:
-    emit YellowDL, YellowDLLen
-.drawDlg:
     ld hl,(message)
     pop bc
     push bc                 ; взять Y со стека, оставив копию
@@ -1481,64 +1808,160 @@ dialogAt:
 ;     255 — конец строки: следующая строка ниже на linePitch.
 ;   После строк: 0 — конец сообщения, 253 — конец страницы (у сообщения
 ;   есть следующая страница).
-; Каждая буква — 2 команды: CELL(номер) и VERTEX2F; буквы идут через
-; 16 логических точек.
+;
+; Каждая буква — одна команда VERTEX2II(x, y, ручка 0, ячейка = номер буквы).
+; У неё x и y — от 0 до 511 точек, поэтому текст рисуется в два прохода:
+; сначала буквы левой половины экрана, потом (если есть) правой — со сдвигом
+; VERTEX_TRANSLATE_X на 512 точек. Строки ниже 511-й точки (нижняя панель)
+; рисуются со сдвигом VERTEX_TRANSLATE_Y на 256 точек. Буквы идут через 16
+; логических точек. В конце сдвиги снова нулевые: остальные команды
+; VERTEX2F рисуют без сдвига.
 ; Вход:  HL = виртуальный адрес текста (#8000-#FFFF), BC = Y первой строки
 ;        (физ.), linePitch, DE.
-; Выход: A = 0 или 253 — чем кончился текст; HL — на этом байте; DE сдвинут.
-; Портит BC, флаги; меняет drawX, drawY; окно PAGE3 = банк текста.
-; Вызывают: render, panel, bagPanel, selectPanel, introPanel, dialogAt.
+; Выход: A = 0 или 253 — чем кончился текст (и флаг Z); HL — на этом байте;
+;        DE сдвинут.
+; Портит BC, флаги; меняет drawY; окно PAGE3 = банк текста.
+; Вызывают: render, panel, selectPanel, introPanel, dialogAt, window.
 ; ----------------------------------------------------------------------------
 lines:
     call mapText            ; game.asm: банк текста нужного языка — в окно
                             ; #C000, HL переводится в это окно
-    ld (drawY),bc
+    ld (lineText),hl
+    ld (lineY),bc
+    xor a
+    ld (lineRight),a        ; букв справа пока не видели
+    call .pass              ; левая половина экрана (A = 0)
+    ld a,(lineRight)
+    or a
+    jr nz,.right
+    ld a,(hl)               ; A = 0 или 253 и флаг Z — как у прохода
+    or a
+    ret z
+    cp 253
+    ret
+.right:
+    emit TranslateX512, 4
+    ld hl,(lineText)
+    ld a,32
+    call .pass              ; правая половина (A = 32)
+    push af
+    push hl
+    emit TranslateX0, 4
+    pop hl
+    pop af
+    ret
+
+; .pass — один проход по тексту: рисует только буквы своей половины экрана
+; (A = 0 — левая, 32 — правая), остальные пропускает.
+; В цикле по буквам: HL — текст, DE — список, C — столбец буквы в
+; полуклетках (по 8 логических точек: X = 8 * C), B — половина прохода.
+; Правая половина — столбцы 32 и дальше (бит 5 столбца).
+.pass:
+    ld (lineHalf),a
+    xor a
+    ld (lineTrY),a          ; сдвиг по Y сейчас 0
+    push hl
+    ld hl,(lineY)
+    ld (drawY),hl
+    pop hl
 .row:
     ld a,(hl)
     or a
-    ret z                   ; 0 — конец сообщения
+    jp z,.end               ; 0 — конец сообщения
     cp 253
-    ret z                   ; 253 — конец страницы
+    jp z,.end               ; 253 — конец страницы
     inc hl
     push hl                 ; HL — указатель текста, сохраним
-    ld l,a
-    ld h,0
-    add hl,hl
-    add hl,hl
-    add hl,hl               ; drawX = смещение * 8
-    ld (drawX),hl
+    push af                 ; A — сдвиг строки в полуклетках
+; y строки в команде: drawY, а ниже 511-й точки — drawY - 256 со сдвигом
+; VERTEX_TRANSLATE_Y на 256 точек.
+    ld hl,(drawY)
+    ld a,h
+    cp 2                    ; drawY >= 512?
+    ld a,0                  ; ld флаги не меняет
+    jr c,.low
+    ld bc,-256
+    add hl,bc
+    inc a                   ; нужен сдвиг 256
+.low:
+    push hl
+    ld hl,lineTrY
+    cp (hl)
+    call nz,.setTrY
+    pop hl
+; Биты y в слове VERTEX2II: y and 15 — биты 7..4 байта 1, y >> 4 — биты
+; 4..0 байта 2.
+    ld a,l
+    add a,a
+    add a,a
+    add a,a
+    add a,a
+    ld (lineYLo),a
+    ld a,l
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    ld c,a
+    ld a,h
+    and 1
+    add a,a
+    add a,a
+    add a,a
+    add a,a
+    or c
+    ld (lineYHi),a
+    pop af
+    ld c,a                  ; C = столбец первой буквы
+    ld a,(lineHalf)
+    ld b,a                  ; B = половина прохода
     pop hl
 .next:
     ld a,(hl)
     inc hl
-    cp 255
-    jr z,.cr                ; конец строки
     cp 254
-    jr z,.space             ; пробел
-; Буква: байты n, 0, 0, 6 — это слово #060000nn, команда CELL(n).
+    jr nc,.special          ; 254 — пробел, 255 — конец строки
+; Буква. Байт 0 команды (ячейка) пишем сразу, а DE сдвигаем, только если
+; буква этой половины: иначе байт перепишет следующая команда.
     ld (de),a
+    ld a,c
+    and 32
+    cp b
+    jr nz,.skip
+; VERTEX2II: биты 31..30 = 10, x — биты 29..21, y — биты 20..12, ручка 0,
+; ячейка — биты 6..0. x = 16 * (C and 31) (физ. точки в своей половине),
+; поэтому в x нет младших трёх бит: байт 3 = #80 + (C and 31) * 2,
+; байт 2 = старшие биты y.
     inc de
-    xor a
-    ld (de),a
+    ld a,(lineYLo)
+    ld (de),a               ; байт 1
     inc de
-    ld (de),a
+    ld a,(lineYHi)
+    ld (de),a               ; байт 2
     inc de
-    ld a,6
-    ld (de),a
+    ld a,c
+    and 31
+    add a,a
+    or #80
+    ld (de),a               ; байт 3
     inc de
-    push hl
-    ld hl,(drawX)
-    call vertex
-    pop hl
-.space:
-    push hl
-    ld hl,(drawX)
-    ld bc,16
-    add hl,bc
-    ld (drawX),hl           ; следующая буква на 16 точек правее
-    pop hl
+.skip:
+    inc c
+    inc c                   ; следующая буква на 16 точек правее
+    jr .next
+.special:
+    jr nz,.cr               ; Z от cp 254: пробел; иначе 255
+    inc c
+    inc c
     jr .next
 .cr:
+    ld a,c
+    cp 34                   ; последняя буква в столбце 32 или правее?
+    jr c,.leftOnly
+    ld a,1
+    ld (lineRight),a        ; значит, нужен проход правой половины
+.leftOnly:
     push hl
     ld hl,(drawY)
     ld a,(linePitch)
@@ -1547,24 +1970,62 @@ lines:
     add hl,bc
     ld (drawY),hl           ; следующая строка ниже на linePitch
     pop hl
-    jr .row
+    jp .row
+; Конец прохода: сдвиг по Y снова 0. A (0 или 253) и флаги сохраняем.
+.end:
+    push af
+    ld a,(lineTrY)
+    or a
+    jr z,.trDone
+    xor a
+    call .setTrY
+.trDone:
+    pop af
+    ret
+; VERTEX_TRANSLATE_Y = A * 256 * 16 = A * #1000: слово #2C00a000. lineTrY = A.
+.setTrY:
+    ld (lineTrY),a
+    ld b,a
+    xor a
+    ld (de),a
+    inc de
+    ld a,b
+    rlca
+    rlca
+    rlca
+    rlca                    ; 1 -> #10
+    ld (de),a
+    inc de
+    xor a
+    ld (de),a
+    inc de
+    ld a,#2c
+    ld (de),a
+    inc de
+    ret
+TranslateX512:
+    dd #2B002000            ; VERTEX_TRANSLATE_X(512 точек)
+TranslateX0:
+    dd #2B000000            ; VERTEX_TRANSLATE_X(0)
+lineText: dw 0              ; lines: начало текста (для второго прохода)
+lineY: dw 0                 ;   Y первой строки
+lineHalf: db 0              ;   половина экрана этого прохода
+lineRight: db 0             ;   1 — есть буквы в правой половине
+lineTrY: db 0               ;   1 — сейчас сдвиг по Y на 256 точек
+lineYLo: db 0               ;   биты y строки для байтов 1 и 2 команды
+lineYHi: db 0
 
 ; ----------------------------------------------------------------------------
 ; Готовые команды FT812 по одной (4 байта) для emit.
 ; ----------------------------------------------------------------------------
-YellowDL: dd #04ffdd33      ; COLOR_RGB(255,221,51) — жёлтый
-YellowDLLen equ 4
 AquaDL: dd #0400ffff        ; COLOR_RGB(0,255,255) — голубой
 AquaDLLen equ 4
 WhiteDL: dd #04ffffff       ; COLOR_RGB(255,255,255) — белый, цвета как есть
 WhiteDLLen equ 4
-DimDL: dd #2a000600         ; PALETTE_SOURCE(#600 = 1536) — затемнённая
-                            ; палитра (её готовит tools/video.py)
-DimDLLen equ 4
 BasePaletteDL: dd #2a000000 ; PALETTE_SOURCE(0) — основная палитра
 BasePaletteDLLen equ 4
-FestiveDL: dd #04ffe8b8     ; COLOR_RGB(255,232,184) — тёплый праздничный
-FestiveDLLen equ 4
+PalZeroDL: dd #2a000000     ; PALETTE_SOURCE(0) — палитра игры
+PalZeroDLLen equ 4
 
 ; ----------------------------------------------------------------------------
 ; Переменные render.
@@ -1574,7 +2035,9 @@ startX: dw 0                ; X первого столбца тайлов на 
 drawX: dw 0                 ; X следующей вершины (логич.)
 drawY: dw 0                 ; Y следующей вершины (физ.)
 first: db 0                 ; индекс в rowBuf первого тайла текущего ряда
+tileKey: db 255             ; tileDesc: ключ раскладки последнего тайла (255 — не было)
 tileIndex: db 0             ; индекс текущего тайла в rowBuf (ряд*64+столбец)
 rowsLeft: db 0              ; сколько рядов тайлов осталось
 colsLeft: db 0              ; сколько тайлов в ряду осталось
 count: db 0                 ; счётчик циклов: актёры, монеты, кнопки
+npcLayer: db 0              ; слой, который сейчас рисует npcs

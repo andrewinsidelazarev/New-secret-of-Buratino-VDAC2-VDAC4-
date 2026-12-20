@@ -71,7 +71,14 @@ I, Esc или кнопку 3.
 Инвентарь. Влево и вправо выбирают предмет, огонь или кнопка 3
 возвращают в игру.
 
-Финал. После победы огонь или кнопка 3 возвращают на заставку.
+Финал. Год в поздравлении берётся из часов ZX Evolution, как в
+оригинале: с августа поздравляют со следующим годом. Если часы не
+установлены, будет 2027. Огонь закрывает поздравление, и начинается
+праздник у ёлки. Буратино ходит сам, влево и вправо разворачивают
+его. Ловите подарки, за каждый начисляются очки. Череп, паук или
+скелет обнуляют счёт, пропущенный подарок тоже. Наверху слева счёт,
+справа рекорд. С 12 800 очков начинается фейерверк, с 64 000 и
+128 000 — снегопад. I, Esc или кнопка 3 возвращают на заставку.
 
 
 ЗВУК
@@ -154,6 +161,11 @@ to go straight to the theatre. In the game the hero starts half a tile
 left of the door: step right and press up to go in. Fire acts on what is
 near; with nothing near it opens the item choice ("None"). In the
 inventory left and right choose an item, fire or button 3 return.
+Finale: fire closes the congratulations and the party by the tree
+begins. Buratino walks by himself; left and right turn him. Catch the
+gifts for points; a skull, a spider or a skeleton, or a missed gift,
+resets the score. Score top left, record top right. I, Esc or button 3
+return to the title.
 
 
 SOUND

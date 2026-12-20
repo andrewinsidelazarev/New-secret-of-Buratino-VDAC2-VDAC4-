@@ -141,6 +141,17 @@ hudAccount:
     ld a,(hl)
     sbc a,c
     ld (hudD+2),a           ; hudD = время части в тактах 60 МГц
+    ; Разность от 2^23 тактов (140 мс) за часть прохода не бывает: так
+    ; выходит, когда часы FT812 чуть отстали от прошлой отметки (бывает в
+    ; эмуляторе) и вычитание по кругу дало почти 2^24 (279 мс). Её не
+    ; считаем: hudD = 0.
+    rla                     ; бит 7 старшего байта — во флаг C
+    jr nc,.real
+    xor a
+    ld (hudD),a
+    ld (hudD+1),a
+    ld (hudD+2),a
+.real:
     pop hl
     ld e,(hl)
     inc hl
@@ -208,6 +219,8 @@ hudAccount:
 ; нажатии D. Портит: A, BC, HL.
 ; -----------------------------------------------------------------------------
 hudReset:
+    ld a,1
+    ld (hudDirty),a         ; текст новый (или оверлей только что включили)
     FT_RD_REG8 FT_REG_FRAMES
     ld (hudMark),a
     xor a                   ; A = 0
@@ -320,110 +333,188 @@ hudDigit:
     ret
 
 ; -----------------------------------------------------------------------------
-; hudDraw — DE = конец списка отображения (после DISPLAY). Дописывает текст
-; шрифтом самой игры (так, как его рисует render.lines) и снова завершает
-; список.
-; Вызывает: главный цикл, после schemeDraw.
-; Вход: DE — адрес сразу за командой DISPLAY в буфере списка, hudText.
-; Выход: DE — снова сразу за новой командой DISPLAY. Портит: A, BC, HL.
-; Порядок: шаг назад на 4 байта (DISPLAY затирается) -> hudHead (сброс
-; состояния FT812 и чёрный прямоугольник) -> FontDL (шрифт игры) ->
-; hudTail (жёлтый цвет, BEGIN BITMAPS) -> 3 строки по 22 знака -> DISPLAY.
-; Знаки: пробел — только сдвиг вправо; символы до 'A' (цифры, '.', '-') —
-; клетка = код - 32; буквы A..Z — клетка из таблицы hudRoman.
-; Координаты: drawX — в единицах render.vertex (1 единица = 2 точки, vertex
-; удваивает X), drawY — в точках экрана.
+; Оверлей — готовый кусок списка отображения в HudBuf (#4000–#4183). Его
+; собирает hudDraw, только когда текст сменился (раз в секунду или по D), а
+; в каждом кадре hudSend отдаёт его через DMA в RAM_DL сразу за списком
+; кадра, поверх его DISPLAY. Так оверлей стоит около 0,2 мс за кадр, а не
+; 1,7 мс, как когда знаки собирались заново в каждом кадре. Место #4000–#41FF
+; — таблица векторов прерываний, а прерывания нужны только при запуске
+; (main.asm): во время игры они выключены, и это место свободно.
+; Раскладка куска (смещения от HudBuf):
+;   0    hudHead — сброс состояния FT812 и чёрный прямоугольник;
+;   76   BITMAP_HANDLE(0) — шрифт настраивается в ручке 0;
+;   80   FontDL — шрифт игры с масштабом 4 (render.lines);
+;   104  hudTail — жёлтый цвет, BEGIN BITMAPS;
+;   112  ячейки знаков 0..15 трёх строк (по 16 слов на строку);
+;   304  VERTEX_TRANSLATE_X(512 точек): дальше X на 512 точек правее;
+;   308  ячейки знаков 16..21 трёх строк (по 6 слов на строку);
+;   380  VERTEX_TRANSLATE_X(0), 384 DISPLAY; всего 388 байт.
+; Ячейка знака — одно слово VERTEX2II(X, Y, ручка 0, клетка шрифта): его X
+; только 0..511, поэтому знаки 16..21 (X от 528) — после сдвига. Пробел —
+; NOP (#2D000000): место в куске за ним остаётся, рисовать нечего.
+; Знаки: символы до 'A' (цифры, '.', '-') — клетка = код - 32; буквы A..Z —
+; клетка из таблицы hudRoman.
 ; -----------------------------------------------------------------------------
-HudX equ 8                          ; левый край текста: 8 единиц = 16 точек
+HudX equ 8                          ; левый край текста: 8 единиц render.vertex = 16 точек
 HudY equ 8                          ; верх первой строки: 8 точек
 HudPitch equ 36                     ; шаг строк: 36 точек (знак 32 + промежуток 4)
+HudBuf equ #4000
+HudSlotL equ 112                    ; смещение ячеек знаков 0..15
+HudSlotR equ 308                    ; смещение ячеек знаков 16..21
+HudBufLen equ 388
+
+; -----------------------------------------------------------------------------
+; hudDraw — собрать кусок оверлея в HudBuf, если текст сменился (hudDirty).
+; Вызывает: главный цикл, после schemeDraw. Вход: hudOn, hudDirty, hudText.
+; Выход: HudBuf готов. DE (конец списка кадра) не меняет. Портит: A, BC, HL.
+; -----------------------------------------------------------------------------
 hudDraw:
     ld a,(hudOn)
     or a
     ret z                   ; замер выключен — ничего не рисуем
-    dec de
-    dec de
-    dec de
-    dec de                  ; назад на команду DISPLAY: пишем поверх неё
+    ld a,(hudDirty)
+    or a
+    ret z                   ; текст тот же — кусок уже готов
+    xor a
+    ld (hudDirty),a
+    push de
+    ld de,HudBuf
     ld hl,hudHead
     ld bc,hudHeadLen
     ldir                    ; сброс состояния и чёрный прямоугольник
-    emit FontDL, FontDLLen  ; макрос из render.asm: ld hl,FontDL / ld bc,FontDLLen / ldir
+    ld hl,hudHandle
+    ld bc,4
+    ldir                    ; BITMAP_HANDLE(0)
+    emit FontDL, FontDLLen  ; макрос из render.asm: шрифт игры
     ld hl,hudTail
     ld bc,hudTailLen
     ldir                    ; жёлтый цвет, BEGIN BITMAPS
+    ld hl,hudShift
+    ld de,HudBuf+HudSlotR-4
+    ld bc,4
+    ldir                    ; VERTEX_TRANSLATE_X(512 точек)
+    ld de,HudBuf+HudBufLen-8
+    ld bc,8
+    ldir                    ; VERTEX_TRANSLATE_X(0), DISPLAY
     ld hl,hudText           ; HL — по тексту оверлея
-    ld bc,HudY
-    ld (drawY),bc
-    ld c,3                  ; C — счётчик строк
-.line:
+    ld de,HudBuf+HudSlotL
+    ld bc,HudBuf+HudSlotR
+    ld a,HudY
+    call hudRow             ; строка 0
+    ld de,HudBuf+HudSlotL+16*4
+    ld bc,HudBuf+HudSlotR+6*4
+    ld a,HudY+HudPitch
+    call hudRow             ; строка 1
+    ld de,HudBuf+HudSlotL+2*16*4
+    ld bc,HudBuf+HudSlotR+2*6*4
+    ld a,HudY+2*HudPitch
+    call hudRow             ; строка 2
+    pop de
+    ret
+
+; hudRow — HudCols знаков строки с адреса HL в ячейки: знаки 0..15 — с DE,
+; 16..21 — с BC. A = Y строки в точках (меньше 256). Выход: HL — за строкой.
+; Байты слова VERTEX2II (ручка 0): 0 — клетка; 1 — младшие 4 бита Y << 4;
+; 2 — Y >> 4 и младшие 3 бита X << 5 (у знаков X кратен 32, они 0);
+; 3 — #80 + X >> 3. Знак k половины строки стоит в X = 16 + 32k.
+hudRow:
     push bc
-    ld bc,HudX
-    ld (drawX),bc           ; строка начинается у левого края
-    ld b,HudCols            ; B — счётчик знаков в строке
-.char:
-    push bc                 ; BC испортят vertex и поиск в таблице
+    ld c,a
+    and 15
+    rlca
+    rlca
+    rlca
+    rlca
+    ld (hudB1),a            ; байт 1
+    ld a,c
+    rrca
+    rrca
+    rrca
+    rrca
+    and 15
+    ld (hudB2),a            ; байт 2
+    ld b,16
+    call hudSlots           ; левая половина
+    pop de
+    ld b,HudCols-16         ; правая (после сдвига на 512 точек)
+hudSlots:
+    ld c,#80 | ((2*HudX) >> 3)  ; байт 3 первого знака: X = 16
+.slot:
     ld a,(hl)
     inc hl
     cp ' '
-    jr z,.skip              ; пробел — команд не нужно, только сдвиг
+    jr z,.nop               ; пробел — NOP
     cp 'A'
     jr c,.ascii             ; код меньше 'A' — цифры и знаки
-    ; Буква: HL = hudRoman + (буква - 'A'), A = номер клетки из таблицы.
     push hl
+    push de
     sub 'A'
-    ld l,a
-    ld h,0
-    ld bc,hudRoman
-    add hl,bc
-    ld a,(hl)
+    ld e,a
+    ld d,0
+    ld hl,hudRoman
+    add hl,de
+    ld a,(hl)               ; буква: клетка из таблицы
+    pop de
     pop hl
     jr .cell
 .ascii:
     sub 32                  ; блок ASCII шрифта: клетка = код - 32
 .cell:
-    ld (de),a               ; команда CELL: байты n,0,0,6 = #060000nn
+    ld (de),a
     inc de
+    ld a,(hudB1)
+    ld (de),a
+    inc de
+    ld a,(hudB2)
+    ld (de),a
+    inc de
+    ld a,c
+    ld (de),a
+    inc de
+    jr .next
+.nop:
     xor a
     ld (de),a
     inc de
     ld (de),a
     inc de
-    ld a,6
     ld (de),a
     inc de
-    push hl
-    ld hl,(drawX)
-    call vertex             ; render.asm: VERTEX2F(2*HL, drawY), DE += 4
-    pop hl
-.skip:
-    push hl
-    ld hl,(drawX)
-    ld bc,16                ; следующий знак: 16 единиц = 32 точки
-    add hl,bc
-    ld (drawX),hl
-    pop hl
-    pop bc
-    djnz .char
-    push hl
-    ld hl,(drawY)
-    ld bc,HudPitch          ; следующая строка ниже на HudPitch точек
-    add hl,bc
-    ld (drawY),hl
-    pop hl
-    pop bc
-    dec c
-    jr nz,.line
-    xor a                   ; DISPLAY (#00000000) — конец списка
+    ld a,#2d                ; NOP
     ld (de),a
     inc de
-    ld (de),a
-    inc de
-    ld (de),a
-    inc de
-    ld (de),a
-    inc de
+.next:
+    ld a,c
+    add a,32 >> 3           ; следующий знак: X + 32 точки
+    ld c,a
+    djnz .slot
     ret
+
+; -----------------------------------------------------------------------------
+; hudSend — отдать кусок оверлея в RAM_DL сразу за списком кадра.
+; Вызывает: главный цикл после dlSend. Вход: DE = длина списка кадра (он
+; кончается командой DISPLAY: кусок ложится поверх неё и кончается своей).
+; Портит: A, BC, DE, HL.
+; -----------------------------------------------------------------------------
+hudSend:
+    ld a,(hudOn)
+    or a
+    ret z
+    dec de
+    dec de
+    dec de
+    dec de                  ; на DISPLAY списка кадра
+    ld a,#05                ; HudBuf — в странице окна #4000
+    ld hl,HudBuf-#4000
+    ld bc,HudBufLen
+    jp dlSend               ; main.asm: через DMA
+
+hudHandle:
+    dd #05000000            ; BITMAP_HANDLE(0)
+hudShift:
+    dd #2B000000 | (512 * 16)   ; VERTEX_TRANSLATE_X(512 точек), в 1/16 точки
+    dd #2B000000            ; VERTEX_TRANSLATE_X(0)
+    dd 0                    ; DISPLAY
 
 ; -----------------------------------------------------------------------------
 ; schemeDraw — надпись звуковой схемы на заставке.
@@ -612,5 +703,8 @@ hudT4: ds 3                         ; после записи DLSWAP (в hudAcco
 hudD: ds 3                          ; время текущей части (позже - раньше)
 hudMax: ds 15                       ; пять максимумов по 3 байта, порядок как в hudPairs
 hudOn: db 0                         ; 1 — замер включён (клавиша D)
+hudDirty: db 1                      ; 1 — текст сменился: hudDraw соберёт HudBuf заново
+hudB1: db 0                         ; hudRow: байты 1 и 2 слова VERTEX2II (Y строки)
+hudB2: db 0
 hudLoops: db 0                      ; проходов цикла с начала отрезка
 hudMark: db 0                       ; младший байт REG_FRAMES в начале отрезка

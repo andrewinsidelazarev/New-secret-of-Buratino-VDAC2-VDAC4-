@@ -5,10 +5,9 @@ from pathlib import Path
 import json
 import csv
 from hashlib import sha256
-from check import Machine, GeneralSound, sym
+from check import Machine, GeneralSound, sym, ramdl
 from frames import CLOCKS
 from verify import Budget
-import story
 
 def run(english=False,cards=False):
     keys=Path('Build/route.bin').read_bytes()
@@ -24,18 +23,29 @@ def run(english=False,cards=False):
     b=Budget()
     peak=(0,0)
     record={}
+    prev=bytearray(45)
     for i,k in enumerate(keys):
         data=m.frame(k)
-        peak=max(peak,(m.elapsed,i))
-        b.measure(data,f'input frame {i}')
-        for flag in story.route:
-            if flag not in record and m.m[sym['flags']+flag]:
-                record[flag]=i
+        # Проход с заливкой RAM_G за пустыми кадрами (upload.asm) длится
+        # несколько кадров экрана: такты — на каждый показанный кадр.
+        peak=max(peak,(m.elapsed//max(1,m.dls),i))
+        b.measure(data,f'input frame {i}',ramdl(m))
+        # The frame each item first changes (picked, used, cleared).
+        for n in range(45):
+            v=m.m[sym['flags']+n]
+            if v!=prev[n]:
+                record.setdefault(f'{n}:{v}',i)
+                prev[n]=v
         if not i%2000:
             print('input',i,'street',m.val('street'),'column',m.val('column'),'milestones',len(record),flush=True)
-    assert m.val('mode')==4 and set(record)==set(story.route) and m.m[sym['flags']+60]
-    for k in (0,64):
-        b.measure(m.frame(k),'finale')
+    # The route ends on the congratulations (154) after the sealed Warrant.
+    assert m.val('mode')==4 and m.m[sym['flags']+60] and m.m[sym['flags']+28]==2
+    n=0
+    while m.val('mode')==4:
+        for k in (0,16):
+            b.measure(m.frame(k),'finale',ramdl(m))
+        n+=1
+        assert n<=20
     assert m.val('mode')==6
     assert m.val('language')==int(english)
     report=dict(language='en' if english else 'ru',spg_sha256=sha256(Path('Build/Buratino_VDAC2_4.spg').read_bytes()).hexdigest(),

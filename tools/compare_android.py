@@ -136,7 +136,7 @@ def compare(lang):
         game,data=start_scene([1,2])
         assert game.val('street')==31 and game.val('facing')==2
         bag=sequence(game,data,'12_crossing','inventory')
-        assert game.val('mode')==3 and game.val('usePrompt')==1
+        assert game.val('mode')==3 and game.val('item')==0   # меню №50, курсор на «Ничего»
         game,data=start_scene([1]*7+[0,8])
         assert game.val('street')==30 and game.val('direction')==0
         stairs=sequence(game,data,'13_stairs','stairs')

@@ -11,7 +11,9 @@ from music import FPS, period_from_hz
 # it), so every effect takes the whole of it.
 EFFECTS = [('Pickup','Collect_Point_01',15),('Tick','Menu_Navigate_00',15),
            ('Locked','Menu_Navigate_03',15), ('Hurt','Hero_Death_00',15),
-           ('Win','Jingle_Win_01',15)]
+           ('Win','Jingle_Win_01',15),('Explosion','Explosion_00',15),
+           ('Achieve','Jingle_Achievement_00',15),('Achieve2','Jingle_Achievement_01',15),
+           ('Cursor','Menu_Navigate_01',15)]
 
 def extract(name,peak):
     with wave.open(str(Path('assets/audio/effects')/(name+'.wav'))) as f:

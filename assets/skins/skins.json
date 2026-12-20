@@ -1,0 +1,2118 @@
+{
+ "source": "R8 libil2cpp (logic) + level0 DataModule (Windows R7 and Android R8 identical)",
+ "winterTiles": [
+  "buwinterskin00_0",
+  "buwinterskin00_1",
+  "buwinterskin00_2",
+  "buwinterskin00_3",
+  "buwinterskin00_4",
+  "buwinterskin00_5",
+  "buwinterskin00_6",
+  "buwinterskin00_7",
+  "buwinterskin00_8",
+  "buwinterskin00_9",
+  "buwinterskin00_10",
+  "buwinterskin00_11",
+  "buwinterskin00_12",
+  "buwinterskin00_13",
+  "buwinterskin00_14",
+  "buwinterskin00_15",
+  "buwinterskin00_16",
+  "buwinterskin00_17",
+  "buwinterskin00_18",
+  "buwinterskin00_19",
+  "buwinterskin00_20",
+  "buwinterskin00_21",
+  "buwinterskin00_22",
+  "buwinterskin00_23",
+  "buwinterskin00_24",
+  "buwinterskin00_25",
+  "buwinterskin00_26",
+  "buwinterskin00_27",
+  "buwinterskin00_28",
+  "buwinterskin00_29",
+  "buwinterskin00_30",
+  "buwinterskin00_31",
+  "buwinterskin00_32",
+  "buwinterskin00_33",
+  "buwinterskin00_34",
+  "buwinterskin00_35",
+  "buwinterskin00_36",
+  "buwinterskin00_37",
+  "buwinterskin00_38",
+  "buwinterskin00_39",
+  "buwinterskin00_40",
+  "buwinterskin00_41",
+  "buwinterskin00_42",
+  "buwinterskin00_43",
+  "buwinterskin00_44",
+  "buwinterskin00_45",
+  "buwinterskin00_46",
+  "buwinterskin00_47"
+ ],
+ "newYearTiles": [
+  "bunew_year_lights00_0",
+  "bunew_year_lights00_1",
+  "bunew_year_lights00_2",
+  "bunew_year_lights00_3",
+  "bunew_year_lights00_4",
+  "bunew_year_lights00_5",
+  "bunew_year_lights00_6",
+  "bunew_year_lights00_7",
+  "bunew_year_lights00_8",
+  "bunew_year_lights00_9",
+  "bunew_year_lights00_10",
+  "bunew_year_lights00_11",
+  "bunew_year_lights00_12",
+  "bunew_year_lights00_13",
+  "bunew_year_lights00_14",
+  "bunew_year_lights00_15",
+  "bunew_year_lights00_16",
+  "bunew_year_lights00_17",
+  "bunew_year_lights00_18",
+  "bunew_year_lights00_19",
+  "bunew_year_lights00_20",
+  "bunew_year_lights00_21",
+  "bunew_year_lights00_22",
+  "bunew_year_lights00_23",
+  "bunew_year_lights00_24",
+  "bunew_year_lights00_25",
+  "bunew_year_lights00_26",
+  "bunew_year_lights00_27",
+  "bunew_year_lights00_28",
+  "bunew_year_lights00_29",
+  "bunew_year_lights00_30",
+  "bunew_year_lights00_31",
+  "bunew_year_lights00_32",
+  "bunew_year_lights00_33",
+  "bunew_year_lights00_34",
+  "bunew_year_lights00_35",
+  "bunew_year_lights00_36",
+  "bunew_year_lights00_37",
+  "bunew_year_lights00_38",
+  "bunew_year_lights00_39",
+  "bunew_year_lights00_40",
+  "bunew_year_lights00_41",
+  "bunew_year_lights00_42",
+  "bunew_year_lights00_43",
+  "bunew_year_lights00_44",
+  "bunew_year_lights00_45",
+  "bunew_year_lights00_46",
+  "bunew_year_lights00_47",
+  "bunew_year_lights00_48",
+  "bunew_year_lights00_49",
+  "bunew_year_lights00_50",
+  "bunew_year_lights00_51",
+  "bunew_year_lights00_52",
+  "bunew_year_lights00_53",
+  "bunew_year_lights00_54",
+  "bunew_year_lights00_55",
+  "bunew_year_lights00_56",
+  "bunew_year_lights00_57",
+  "bunew_year_lights00_58",
+  "bunew_year_lights00_59",
+  "bunew_year_lights00_60",
+  "bunew_year_lights00_61",
+  "bunew_year_lights00_62",
+  "bunew_year_lights00_63"
+ ],
+ "WinterSkinType": {
+  "0": "BRICKS_WALL",
+  "1": "BRICKS_WALL_L",
+  "2": "BRICKS_WALL_R",
+  "3": "BRICKS_WINDOW",
+  "4": "BRICKS_LAMP",
+  "5": "DOOR",
+  "6": "ROOF",
+  "7": "ROOF_L",
+  "8": "ROOF_R",
+  "9": "ROAD",
+  "10": "ROAD_CROSS_D",
+  "11": "ROAD_CROSS_U",
+  "12": "FENCE",
+  "13": "FENCE_GATE",
+  "14": "PANEL_WALL",
+  "15": "PANEL_WALL_ARC",
+  "16": "GRASS",
+  "17": "GRASS_CROSS_D",
+  "18": "GRASS_CROSS_U",
+  "19": "GRASS_NOWAY",
+  "20": "GRASS_HILL_M",
+  "21": "GRASS_HILL_L",
+  "22": "GRASS_HILL_R",
+  "23": "TREE_TOP",
+  "24": "TREE_BOTTOM",
+  "25": "TREE_TOP_1",
+  "26": "TREE_BOTTOM_1",
+  "27": "STOP_SIGN",
+  "28": "PINE_TOP",
+  "29": "PINE_BOTTOM",
+  "30": "PINE_TOP_1",
+  "31": "PINE_BOTTOM_1",
+  "32": "BARREL",
+  "33": "GUARD_TOP",
+  "34": "MOSAIC_WALL",
+  "35": "MOSAIC_WINDOW",
+  "36": "SQUARE_SIGN",
+  "37": "GARBAGE",
+  "38": "REEDS",
+  "39": "WATER",
+  "40": "STONE",
+  "41": "FOUNTAIN",
+  "42": "MASHROOM",
+  "43": "CROWN_SPIRE_BOTTOM",
+  "44": "CROWN_SPIRE_TOP",
+  "45": "PLANKS_WINDOW",
+  "46": "MARBLE_WINDOW",
+  "47": "FLOOR_TO_ROAD_UNDER_COLUMN",
+  "255": "None"
+ },
+ "NewYearSkinType": {
+  "0": "SCHOOL_WINDOW_TOP",
+  "1": "FENCE_BLUE",
+  "2": "FENCE_YELLOW",
+  "3": "BRICKS_WINDOW_CANDLE_0",
+  "4": "BRICKS_LAMP_0",
+  "5": "MARBLE_WINDOW_0",
+  "6": "DESK_0",
+  "7": "_r0",
+  "8": "PANEL_ARC",
+  "9": "FENCE_RED",
+  "10": "FENCE_GATE_0",
+  "11": "BRICKS_WINDOW_CANDLE_1",
+  "12": "BRICKS_LAMP_1",
+  "13": "MARBLE_WINDOW_1",
+  "14": "DESK_1",
+  "15": "_r1",
+  "16": "SMALL_WINDOW_SET0_0",
+  "17": "SMALL_WINDOW_SET0_1",
+  "18": "FENCE_GATE_1",
+  "19": "DOOR_ADVENT_WREATH",
+  "20": "BRICKS_LAMP_2",
+  "21": "MARBLE_WINDOW_2",
+  "22": "DESK_2",
+  "23": "_r2",
+  "24": "BRICKS_WINDOW_BOW_0",
+  "25": "PINE_TOP_0",
+  "26": "PINE_BOTTOM_0",
+  "27": "GINGERBREAD_MAN",
+  "28": "FLAG_BOTTOM_SANTA_0",
+  "29": "TREE_TOP_0",
+  "30": "TREE_BOTTOM_0",
+  "31": "FLAG_BOTTOM_SANTA_1",
+  "32": "BRICKS_WINDOW_BOW_1",
+  "33": "PINE_TOP_1",
+  "34": "PINE_BOTTOM_1",
+  "35": "MOSAIC_WINDOW",
+  "36": "SMALL_WINDOW_SET1_0",
+  "37": "TREE_TOP_1",
+  "38": "TREE_BOTTOM_1",
+  "39": "_r5",
+  "40": "BRICKS_WINDOW_BOW_2",
+  "41": "PINE_TOP_2",
+  "42": "PINE_BOTTOM_2",
+  "43": "SMALL_WINDOW_SET1_1",
+  "44": "MASHROOM",
+  "45": "TREE_TOP_2",
+  "46": "TREE_BOTTOM_2",
+  "47": "_r6",
+  "255": "None"
+ },
+ "winter_rule": {
+  "condition": "map BU2 && layer 0 && season WINTER (GetMapSeason: layer 0 && IsInventoryOrUsedItem(15 COIN_1000))",
+  "step1": "for each cell: if replaceBaseTile != null: rowData[y][x] = replaceBaseTile; base sprite not drawn",
+  "step2": "t = rowData[y][x]; skip 255; ws = winterSkinType[t]; skip None; if ws in (23,25): ws = ((x//3)&1)==0 ? 23 : 25; if ws in (24,26): ws = ((x//3)&1)==0 ? 24 : 26; draw winterTiles[ws] (64x80, centred on cell: 8 px above and below) on winterSkinTileMap[y]",
+  "sorting": "rowTileMap 0 < W0(row0) 1 < W1 2 < W2 3 (= snow particles 3) < W3 4 < NewYear 5 < actors 14..26; skeletons -1"
+ },
+ "newyear_rule": {
+  "condition": "IsNewYearSelebration (BU2: IsInventoryOrUsedItem(28 APPROVED_JUDGE_ORDER)); any map layer, any season",
+  "step": "t = rowData[y][x] (after winter replacement); skip 255; v = newYear(t)(x,y); skip None(255); draw newYearTiles[v] (64x64) on newYearSkinTileMap",
+  "advent_wreath": "y<2 ? ((x&7)==3 ? 27 : 19) : None   (x = column 0..63, y = row 0..3 from top)",
+  "animation": "every frame, for each group: i = floor((Time.time mod (n*period))/period); all cells showing frames[i-1] are swapped to frames[i] (Tilemap.SwapTile)"
+ },
+ "newyear_anim_groups": [
+  {
+   "frames": [
+    4,
+    12,
+    20
+   ],
+   "period_s": 0.25,
+   "cycle_s": 0.75
+  },
+  {
+   "frames": [
+    5,
+    13,
+    21
+   ],
+   "period_s": 0.15,
+   "cycle_s": 0.45
+  },
+  {
+   "frames": [
+    29,
+    37,
+    45
+   ],
+   "period_s": 0.36,
+   "cycle_s": 1.08
+  },
+  {
+   "frames": [
+    30,
+    38,
+    46
+   ],
+   "period_s": 0.33,
+   "cycle_s": 0.99
+  },
+  {
+   "frames": [
+    25,
+    33,
+    41
+   ],
+   "period_s": 0.27,
+   "cycle_s": 0.81
+  },
+  {
+   "frames": [
+    42,
+    34,
+    26
+   ],
+   "period_s": 0.27,
+   "cycle_s": 0.81
+  },
+  {
+   "frames": [
+    24,
+    32,
+    40,
+    32
+   ],
+   "period_s": 0.26,
+   "cycle_s": 1.04
+  },
+  {
+   "frames": [
+    3,
+    11
+   ],
+   "period_s": 0.16,
+   "cycle_s": 0.32
+  },
+  {
+   "frames": [
+    6,
+    14,
+    22
+   ],
+   "period_s": 0.45,
+   "cycle_s": 1.35
+  },
+  {
+   "frames": [
+    28,
+    31
+   ],
+   "period_s": 1.11,
+   "cycle_s": 2.22
+  }
+ ],
+ "tiles": [
+  {
+   "tile": 0,
+   "name": "BRICKS_BLUE_WALL",
+   "winterSkinType": 0,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 1,
+   "name": "BRICKS_BLUE_WALL_L",
+   "winterSkinType": 1,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 2,
+   "name": "BRICKS_BLUE_WALL_R",
+   "winterSkinType": 2,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 3,
+   "name": "BRICKS_BLUE_WINDOW",
+   "winterSkinType": 3,
+   "replaceBaseTile": null,
+   "newYear": 24
+  },
+  {
+   "tile": 4,
+   "name": "BRICKS_BLUE_LAMP",
+   "winterSkinType": 4,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 5,
+   "name": "DOOR_BLUE",
+   "winterSkinType": 5,
+   "replaceBaseTile": null,
+   "newYear": "advent_wreath"
+  },
+  {
+   "tile": 6,
+   "name": "ROOF_RED",
+   "winterSkinType": 6,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 7,
+   "name": "ROOF_RED_L",
+   "winterSkinType": 7,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 8,
+   "name": "ROOF_RED_R",
+   "winterSkinType": 8,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 9,
+   "name": "ROAD_GREY",
+   "winterSkinType": 9,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 10,
+   "name": "ROAD_GREY_CROSS_DOWN",
+   "winterSkinType": 10,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 11,
+   "name": "ROAD_GREY_CROSS_UP",
+   "winterSkinType": 11,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 12,
+   "name": "ROOF_RED_WHITE",
+   "winterSkinType": 6,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 13,
+   "name": "PANEL_YELLOW_WALL",
+   "winterSkinType": 14,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 14,
+   "name": "PANEL_YELLOW_TICKET_WINDOW",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 15,
+   "name": "PANEL_YELLOW_SIGN_THEATER_NEW",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 16,
+   "name": "PANEL_YELLOW_ARC",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": 8
+  },
+  {
+   "tile": 17,
+   "name": "FENCE_YELLOW",
+   "winterSkinType": 12,
+   "replaceBaseTile": null,
+   "newYear": 2
+  },
+  {
+   "tile": 18,
+   "name": "FENCE_YELLOW_GATE",
+   "winterSkinType": 13,
+   "replaceBaseTile": null,
+   "newYear": 10
+  },
+  {
+   "tile": 19,
+   "name": "FLOOR_YELLOW",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 20,
+   "name": "MARBLE_YELLOW_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 21,
+   "name": "MARBLE_YELLOW_WINDOW",
+   "winterSkinType": 46,
+   "replaceBaseTile": null,
+   "newYear": 5
+  },
+  {
+   "tile": 22,
+   "name": "CANVAS",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 23,
+   "name": "CANVAS_1",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 24,
+   "name": "CANVAS_2",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 25,
+   "name": "CANVAS_3",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 26,
+   "name": "MARBLE_YELLOW_DOOR_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 8
+  },
+  {
+   "tile": 27,
+   "name": "MARBLE_YELLOW_DOOR_BOTTOM_portal",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 28,
+   "name": "FLOOR_YELLOW_LOG",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 29,
+   "name": "COLUMN_BLUE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 26
+  },
+  {
+   "tile": 30,
+   "name": "COLUMN_BLUE_FLOOR_YELLOW_ROAD_GREY",
+   "winterSkinType": 47,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 31,
+   "name": "PLANKS_YELLOW_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 32,
+   "name": "PLANKS_YELLOW_WINDOW",
+   "winterSkinType": 45,
+   "replaceBaseTile": null,
+   "newYear": 16
+  },
+  {
+   "tile": 33,
+   "name": "COPPERFEET_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 34,
+   "name": "GRILL_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 35,
+   "name": "PANEL_YELLOW_ARC_EXIT_LABEL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 36,
+   "name": "GRILL_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 37,
+   "name": "DESK_GREY",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 6
+  },
+  {
+   "tile": 38,
+   "name": "BAZILIO_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 39,
+   "name": "FENCE_RED",
+   "winterSkinType": 12,
+   "replaceBaseTile": null,
+   "newYear": 9
+  },
+  {
+   "tile": 40,
+   "name": "GRASS_GREEN",
+   "winterSkinType": 16,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 41,
+   "name": "GRASS_GREEN_CROSS_DOWN",
+   "winterSkinType": 17,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 42,
+   "name": "GRASS_GREEN_CROSS_UP",
+   "winterSkinType": 18,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 43,
+   "name": "TURTLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 44,
+   "name": "COIN_1",
+   "winterSkinType": 16,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 45,
+   "name": "SHOVEL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 46,
+   "name": "GRASS_GREEN_NOWAY",
+   "winterSkinType": 19,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 47,
+   "name": "CLOWN_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 48,
+   "name": "STOP_SIGN",
+   "winterSkinType": 27,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 49,
+   "name": "PINE_TOP",
+   "winterSkinType": 28,
+   "replaceBaseTile": null,
+   "newYear": 25
+  },
+  {
+   "tile": 50,
+   "name": "PINE_BOTTOM",
+   "winterSkinType": 29,
+   "replaceBaseTile": null,
+   "newYear": 26
+  },
+  {
+   "tile": 51,
+   "name": "GRASS_GREEN_HILL_L",
+   "winterSkinType": 21,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 52,
+   "name": "GRASS_GREEN_HILL_R",
+   "winterSkinType": 22,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 53,
+   "name": "TREE_TOP",
+   "winterSkinType": 23,
+   "replaceBaseTile": 53,
+   "newYear": 29
+  },
+  {
+   "tile": 54,
+   "name": "TREE_BOTTOM",
+   "winterSkinType": 24,
+   "replaceBaseTile": 54,
+   "newYear": 30
+  },
+  {
+   "tile": 55,
+   "name": "THREE_FISH_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 27
+  },
+  {
+   "tile": 56,
+   "name": "COOK_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 57,
+   "name": "COOK_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 58,
+   "name": "INN_SIGN",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 59,
+   "name": "BARREL_YELLOW_RED",
+   "winterSkinType": 32,
+   "replaceBaseTile": null,
+   "newYear": 26
+  },
+  {
+   "tile": 60,
+   "name": "MOSAIC_COLOR_WALL",
+   "winterSkinType": 34,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 61,
+   "name": "MOSAIC_COLOR_WINDOW",
+   "winterSkinType": 35,
+   "replaceBaseTile": null,
+   "newYear": 35
+  },
+  {
+   "tile": 62,
+   "name": "MALVINA_TOP",
+   "winterSkinType": 35,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 63,
+   "name": "MALVINA_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 64,
+   "name": "GUARD_TOP",
+   "winterSkinType": 33,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 65,
+   "name": "GUARD_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 66,
+   "name": "FOUNTAIN_WHITE",
+   "winterSkinType": 41,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 67,
+   "name": "FOUNTAIN_WHITE_WATER",
+   "winterSkinType": null,
+   "replaceBaseTile": 255,
+   "newYear": null
+  },
+  {
+   "tile": 68,
+   "name": "PLANKS_WHITE_GREY_WINDOW",
+   "winterSkinType": 45,
+   "replaceBaseTile": null,
+   "newYear": 36
+  },
+  {
+   "tile": 69,
+   "name": "PLANKS_WHITE_BLUE_WINDOW",
+   "winterSkinType": 45,
+   "replaceBaseTile": null,
+   "newYear": 36
+  },
+  {
+   "tile": 70,
+   "name": "GRASS_GREEN_HILL_M",
+   "winterSkinType": 20,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 71,
+   "name": "FOOL_LAND_POINTER_SIGN",
+   "winterSkinType": 36,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 72,
+   "name": "BARREL_PINK_RED",
+   "winterSkinType": 32,
+   "replaceBaseTile": null,
+   "newYear": 30
+  },
+  {
+   "tile": 73,
+   "name": "GARBAGE",
+   "winterSkinType": 37,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 74,
+   "name": "GARBAGE_HOLE",
+   "winterSkinType": 37,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 75,
+   "name": "COIN_100",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 76,
+   "name": "CANDY",
+   "winterSkinType": 16,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 77,
+   "name": "CRICKET",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 78,
+   "name": "PANEL_PINK_RED_WALL",
+   "winterSkinType": 14,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 79,
+   "name": "PANEL_RED_WALL",
+   "winterSkinType": 14,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 80,
+   "name": "TREASURE_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 81,
+   "name": "TREASURE_POINTER_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 82,
+   "name": "REEDS_YELLOW",
+   "winterSkinType": 38,
+   "replaceBaseTile": null,
+   "newYear": 5
+  },
+  {
+   "tile": 83,
+   "name": "WATER",
+   "winterSkinType": 39,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 84,
+   "name": "STONE",
+   "winterSkinType": 40,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 85,
+   "name": "FLOOR_GREY",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 86,
+   "name": "FLOOR_GREY_COLUMN_BLUE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 87,
+   "name": "FLOOR_GREY_WOOD_PILE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 88,
+   "name": "BRICKS_BLUE_SCHOOL_SIGN",
+   "winterSkinType": 27,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 89,
+   "name": "GRASS_PIERROT_BLUE_KEY",
+   "winterSkinType": 18,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 90,
+   "name": "MOLNIA_FLAG_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 28
+  },
+  {
+   "tile": 91,
+   "name": "MOLNIA_FLAG_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 92,
+   "name": "FOUNTAIN_HOLY_PIRAMID",
+   "winterSkinType": 41,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 93,
+   "name": "MOSAIC_COLOR_ARC",
+   "winterSkinType": 35,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 94,
+   "name": "MOLNIA_SIGN_L",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 95,
+   "name": "MOLNIA_SIGN_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 96,
+   "name": "BRICKS_BLUE_SHIELD_L",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 97,
+   "name": "BRICKS_BLUE_KEYHOLE_L",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 98,
+   "name": "BRICKS_BLUE_HOLE_L",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 36
+  },
+  {
+   "tile": 99,
+   "name": "ROAD_GREY_SUBPOENA_LETTER",
+   "winterSkinType": 9,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 100,
+   "name": "BRICKS_BLUE_SHIELD_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 101,
+   "name": "BRICKS_BLUE_RUSTY_KEYHOLE_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 102,
+   "name": "BRICKS_BLUE_KEYHOLE_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 103,
+   "name": "BRICKS_BLUE_HOLE_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 43
+  },
+  {
+   "tile": 104,
+   "name": "SCHOOL_WINDOW_TOP_L",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": 0
+  },
+  {
+   "tile": 105,
+   "name": "SCHOOL_WINDOW_TOP_R",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": 0
+  },
+  {
+   "tile": 106,
+   "name": "SCHOOL_DOOR_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 107,
+   "name": "SCHOOL_OPENED_DOOR_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 108,
+   "name": "BRICKS_BLUE_TEACHER_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 109,
+   "name": "BRICKS_BLUE_CLASS_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 110,
+   "name": "FLOOR_GREY_LADDER_portal",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 111,
+   "name": "FLOOR_GREY_CROSS",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 112,
+   "name": "DOOR_YELLOW",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": "advent_wreath"
+  },
+  {
+   "tile": 113,
+   "name": "PIERROT_CLUB_SIGN",
+   "winterSkinType": 36,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 114,
+   "name": "FENCE_PIERROT_CLUB_GATE",
+   "winterSkinType": 13,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 115,
+   "name": "MARBLE_RED_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 116,
+   "name": "MARBLE_RED_WINDOW",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 5
+  },
+  {
+   "tile": 117,
+   "name": "COURT_SIGN_L",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 118,
+   "name": "COURT_SIGN_M",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 119,
+   "name": "COURT_SIGN_R",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 120,
+   "name": "SCHOOL_WINDOW_BOTTOM_L",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 121,
+   "name": "SCHOOL_WINDOW_BOTTOM_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 122,
+   "name": "SCHOOL_DOOR_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 123,
+   "name": "SCHOOL_OPENED_DOOR_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 124,
+   "name": "SCHOOL_OPENED_WEB_DOOR_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 125,
+   "name": "BRICKS_BLUE_INTENDANT_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 126,
+   "name": "PANEL_WHITE_BLUE_WALL",
+   "winterSkinType": 14,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 127,
+   "name": "BLACK_HOLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 128,
+   "name": "BRICKS_PINK_WALL",
+   "winterSkinType": 0,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 129,
+   "name": "BRICKS_PINK_WALL_L",
+   "winterSkinType": 1,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 130,
+   "name": "BRICKS_PINK_WALL_R",
+   "winterSkinType": 2,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 131,
+   "name": "BRICKS_PINK_WINDOW",
+   "winterSkinType": 3,
+   "replaceBaseTile": null,
+   "newYear": 3
+  },
+  {
+   "tile": 132,
+   "name": "BRICKS_PINK_LAMP",
+   "winterSkinType": 4,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 133,
+   "name": "DOOR_RED",
+   "winterSkinType": 5,
+   "replaceBaseTile": null,
+   "newYear": "advent_wreath"
+  },
+  {
+   "tile": 134,
+   "name": "ROOF_GREEN",
+   "winterSkinType": 6,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 135,
+   "name": "ROOF_GREEN_L",
+   "winterSkinType": 7,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 136,
+   "name": "ROOF_GREEN_R",
+   "winterSkinType": 8,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 137,
+   "name": "ROAD_RED",
+   "winterSkinType": 9,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 138,
+   "name": "ROAD_RED_CROSS_DOWN",
+   "winterSkinType": 10,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 139,
+   "name": "ROAD_RED_CROSS_UP",
+   "winterSkinType": 11,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 140,
+   "name": "ROOF_YELLOW_YELLOW",
+   "winterSkinType": 6,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 141,
+   "name": "PANEL_BLUE_WALL",
+   "winterSkinType": 14,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 142,
+   "name": "PLANKS_WHITE_YELLOW_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 143,
+   "name": "PANEL_YELLOW_SIGN_THEATER_OLD",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 144,
+   "name": "PANEL_BLUE_ARC",
+   "winterSkinType": 15,
+   "replaceBaseTile": null,
+   "newYear": 8
+  },
+  {
+   "tile": 145,
+   "name": "FENCE_BLUE",
+   "winterSkinType": 12,
+   "replaceBaseTile": null,
+   "newYear": 1
+  },
+  {
+   "tile": 146,
+   "name": "FENCE_BLUE_GATE",
+   "winterSkinType": 13,
+   "replaceBaseTile": null,
+   "newYear": 18
+  },
+  {
+   "tile": 147,
+   "name": "FLOOR_BLUE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 148,
+   "name": "MARBLE_BLUE_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 149,
+   "name": "MARBLE_BLUE_WINDOW",
+   "winterSkinType": 46,
+   "replaceBaseTile": null,
+   "newYear": 5
+  },
+  {
+   "tile": 150,
+   "name": "ROOF_ORANGE",
+   "winterSkinType": 6,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 151,
+   "name": "ROOF_ORANGE_L",
+   "winterSkinType": 7,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 152,
+   "name": "ROOF_ORANGE_R",
+   "winterSkinType": 8,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 153,
+   "name": "BRICKS_YELLOW_WHITE_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 154,
+   "name": "MARBLE_BLUE_DOOR_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 8
+  },
+  {
+   "tile": 155,
+   "name": "MARBLE_BLUE_DOOR_BOTTOM_portal",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 156,
+   "name": "FLOOR_BLUE_LOG",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 157,
+   "name": "COLUMN_RED",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 26
+  },
+  {
+   "tile": 158,
+   "name": "COLUMN_RED_FLOOR_BLUE_ROAD_RED",
+   "winterSkinType": 47,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 159,
+   "name": "PLANKS_GREY_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 160,
+   "name": "PLANKS_GREY_WINDOW",
+   "winterSkinType": 45,
+   "replaceBaseTile": null,
+   "newYear": 17
+  },
+  {
+   "tile": 161,
+   "name": "COPPERFEET_SIGN_1",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 162,
+   "name": "LADDER",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 163,
+   "name": "GRILL_LADDER_TOP_portal",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 164,
+   "name": "GRILL_LADDER_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 165,
+   "name": "DESK_GREEN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": 6
+  },
+  {
+   "tile": 166,
+   "name": "BAZILIO_SIGN_1",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 167,
+   "name": "BAZILIO",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 168,
+   "name": "GRASS_YELLOW",
+   "winterSkinType": 16,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 169,
+   "name": "GRASS_YELLOW_CROSS_DOWN",
+   "winterSkinType": 17,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 170,
+   "name": "GRASS_YELLOW_CROSS_UP",
+   "winterSkinType": 18,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 171,
+   "name": "TURTLE_SLEEP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 172,
+   "name": "COMPUTER_HACKER_PC",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 173,
+   "name": "GRASS_RED_NOWAY",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 174,
+   "name": "GRASS_YELLOW_NOWAY",
+   "winterSkinType": 19,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 175,
+   "name": "CLOWN_SIGN_1",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 176,
+   "name": "COPPERFEET_SIGN_ANIM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 177,
+   "name": "PINE_TOP_1",
+   "winterSkinType": 30,
+   "replaceBaseTile": null,
+   "newYear": 25
+  },
+  {
+   "tile": 178,
+   "name": "PINE_BOTTOM_1",
+   "winterSkinType": 31,
+   "replaceBaseTile": null,
+   "newYear": 26
+  },
+  {
+   "tile": 179,
+   "name": "GRASS_YELLOW_HILL_L",
+   "winterSkinType": 21,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 180,
+   "name": "GRASS_YELLOW_HILL_R",
+   "winterSkinType": 22,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 181,
+   "name": "TREE_TOP_1",
+   "winterSkinType": 25,
+   "replaceBaseTile": 181,
+   "newYear": 29
+  },
+  {
+   "tile": 182,
+   "name": "TREE_BOTTOM_1",
+   "winterSkinType": 26,
+   "replaceBaseTile": 182,
+   "newYear": 30
+  },
+  {
+   "tile": 183,
+   "name": "THREE_SKELETON_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 184,
+   "name": "JUDGE_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 185,
+   "name": "JUDGE_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 186,
+   "name": "PRISON_GRID",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 187,
+   "name": "BARREL_WHITE_BLUE",
+   "winterSkinType": 32,
+   "replaceBaseTile": null,
+   "newYear": 29
+  },
+  {
+   "tile": 188,
+   "name": "MOSAIC_RED_WALL",
+   "winterSkinType": 34,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 189,
+   "name": "MOSAIC_RED_WINDOW",
+   "winterSkinType": 35,
+   "replaceBaseTile": null,
+   "newYear": 35
+  },
+  {
+   "tile": 190,
+   "name": "PIERROT_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 191,
+   "name": "PIERROT_IN_PRISON_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 192,
+   "name": "BOOKS_RED_3",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 193,
+   "name": "BOOKS_RED_2_BLUE_1",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 194,
+   "name": "FOUNTAIN_BLUE",
+   "winterSkinType": 41,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 195,
+   "name": "FOUNTAIN_BLUE_WATER",
+   "winterSkinType": null,
+   "replaceBaseTile": 255,
+   "newYear": null
+  },
+  {
+   "tile": 196,
+   "name": "PLANKS_WHITE_GREY_TABLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 197,
+   "name": "PLANKS_WHITE_BLUE_TABLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 198,
+   "name": "GRASS_YELLOW_HILL_M",
+   "winterSkinType": 20,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 199,
+   "name": "FOOL_LAND_POINTER_SIGN_1",
+   "winterSkinType": 36,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 200,
+   "name": "WANDER_FIELD_SIGN",
+   "winterSkinType": 36,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 201,
+   "name": "GARBAGE_1",
+   "winterSkinType": 37,
+   "replaceBaseTile": null,
+   "newYear": 4
+  },
+  {
+   "tile": 202,
+   "name": "FOUNTAIN_RED",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 203,
+   "name": "FOUNTAIN_RED_WATER",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 204,
+   "name": "WELL_TOP_CLOSED_DISABLED_FOR_DIGGING",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 205,
+   "name": "WELL_TOP_OPENED_TREASURE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 206,
+   "name": "PIERROT_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 207,
+   "name": "PIERROT_IN_PRISON_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 208,
+   "name": "BOOKS_COLOR_3",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 209,
+   "name": "BOOKS_RED_2_WITH_HOLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 210,
+   "name": "REEDS_GREEN",
+   "winterSkinType": 38,
+   "replaceBaseTile": null,
+   "newYear": 5
+  },
+  {
+   "tile": 211,
+   "name": "LADDER_UP_portal",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 212,
+   "name": "MASHROOM_RED",
+   "winterSkinType": 42,
+   "replaceBaseTile": null,
+   "newYear": 44
+  },
+  {
+   "tile": 213,
+   "name": "COMPUTER_ZX_SPECTRUM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 214,
+   "name": "COMPUTER_BLUE_PC",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 215,
+   "name": "PLANKS_WHITE_GREY_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 216,
+   "name": "PLANKS_WHITE_BLUE_WALL",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 217,
+   "name": "________RESERVED_05",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 218,
+   "name": "COURT_CROWN_BOTTOM",
+   "winterSkinType": 43,
+   "replaceBaseTile": null,
+   "newYear": 28
+  },
+  {
+   "tile": 219,
+   "name": "COURT_CROWN_TOP",
+   "winterSkinType": 44,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 220,
+   "name": "WELL_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 221,
+   "name": "WELL_TOP_FINALIZED",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 222,
+   "name": "GRASS_RED_HILL_L",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 223,
+   "name": "GRASS_RED_HILL_R",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 224,
+   "name": "GRASS_RED",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 225,
+   "name": "GRASS_RED_CROSS_DOWN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 226,
+   "name": "GRASS_RED_CROSS_UP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 227,
+   "name": "ROAD_RED_LETTER",
+   "winterSkinType": 9,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 228,
+   "name": "GRASS_RED_HILL_M",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 229,
+   "name": "PLANKS_WHITE_GREY_COMPUTER_TABLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 230,
+   "name": "PLANKS_WHITE_BLUE_COMPUTER_TABLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 231,
+   "name": "BOOKS_COLOR_3_WITH_SECRET_BUTTON",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 232,
+   "name": "BRICKS_BLUE_LIBRARY_SIGN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 233,
+   "name": "COMPUTER_RED_PC",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 234,
+   "name": "OIL_DRAIN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 235,
+   "name": "ARC_WHITE_BLUE_EXOTIC",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 236,
+   "name": "ROAD_PINK",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 237,
+   "name": "ROAD_PINK_CROSS_DOWN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 238,
+   "name": "ROAD_PINK_CROSS_UP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 239,
+   "name": "GRASS_RED_SPIKES",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 240,
+   "name": "GRASS_PINK",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 241,
+   "name": "GRASS_PINK_CROSS_DOWN",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 242,
+   "name": "GRASS_PINK_CROSS_UP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 243,
+   "name": "SKULL_ON_TOP",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 244,
+   "name": "SKULL_ON_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 245,
+   "name": "WHITE_WIZENED_TREE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 246,
+   "name": "SKELETON_ON_BOTTOM",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 247,
+   "name": "WELL_TOP_CLOSED_TREASURE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 248,
+   "name": "TOMB_COMMON",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 249,
+   "name": "TOMB_FLINT",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 250,
+   "name": "GRASS_RED_JIMMY_SET",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 251,
+   "name": "MASHROOM_PINK",
+   "winterSkinType": 42,
+   "replaceBaseTile": null,
+   "newYear": 44
+  },
+  {
+   "tile": 252,
+   "name": "COLUMN_BLUE_ROAD_GREY_FLOOR_YELLOW",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 253,
+   "name": "WELL_TOP_CLOSED_ENABLED_FOR_DIGGING",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 254,
+   "name": "MARBLE_BLUE_SCHOOL_DOOR_TOP",
+   "winterSkinType": 36,
+   "replaceBaseTile": null,
+   "newYear": null
+  },
+  {
+   "tile": 255,
+   "name": "EMPTY_HOLE",
+   "winterSkinType": null,
+   "replaceBaseTile": null,
+   "newYear": null
+  }
+ ]
+}

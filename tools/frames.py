@@ -77,7 +77,7 @@ def check_motion(m,b):
         m.call('gameInit')
         for k in (0,16,0,64,0):frame(k,'start')
         assert m.val('mode')==1 and m.val('street')==31
-        assert m.m[sym['actors']+2]==0
+        assert not any(m.m[sym['actors']+i*12+2] for i in range(10))
         sign=1 if key&1 else -1
         start=18.0
         fast=bool(key&32)

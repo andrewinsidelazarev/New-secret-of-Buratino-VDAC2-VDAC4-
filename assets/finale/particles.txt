@@ -1,0 +1,130 @@
+== ParticleSystem 507 on GO 'FinalSnow'
+   lengthInSec = 25.0
+   simulationSpeed = 1.0
+   looping = True
+   prewarm = True
+   playOnAwake = True
+   useUnscaledTime = False
+   autoRandomSeed = True
+   scalingMode = 1
+   moveWithTransform = 0
+   stopAction = 0
+   startDelay = const 0
+   Initial.startLifetime = const 12
+   Initial.startSpeed = random[0.45..1]
+   Initial.startSize = random[0.075..0.25]
+   Initial.startRotation = random[0..0]
+   Initial.gravityModifier = const 0
+   Initial.startColor = random between (0.986,1.000,1.000,1.000) and (0.939,1.000,0.996,0.824)
+   Initial.maxNumParticles = 200 size3D=False
+   Shape type=4 angle=0.0 radius={'value': 8.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}} pos={'x': 0.0, 'y': 0.0, 'z': 0.0} rot={'x': 0.0, 'y': 0.0, 'z': 0.0} scale={'x': 1.0, 'y': 1.0, 'z': 1.0} boxThick={'x': 0.0, 'y': 0.0, 'z': 0.0} randDir=0.0 sphDir=0.0 arc={'value': 360.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}}
+   Emission rateOverTime=const 10 rateOverDistance=const 0 bursts=0
+   RotationModule: x=random[0..0] y=random[0..0] curve=random[-0.785398..0.785398] separateAxes=False
+   NoiseModule: strength=const 0.2 strengthY=const 1 strengthZ=const 1 separateAxes=False frequency=0.25999999046325684 damping=True octaves=1 octaveMultiplier=0.5 octaveScale=2.0 quality=1 scrollSpeed=const 0.4 remap=curve x1 [(0:-1), (1:1)] remapY=curve x1 [(0:-1), (1:1)] remapZ=curve x1 [(0:-1), (1:1)] remapEnabled=False positionAmount=const 1.2 rotationAmount=const 0 sizeAmount=const 0
+   ColorOverLifetime: gradient colors 0.00:(1.00,1.00,1.00), 1.00:(1.00,1.00,1.00) alpha 0.00:1.00, 0.87:1.00, 1.00:0.48
+   UV(TextureSheet) mode=1 tiles=1x1 anim=0 frameOverTime=const 0.375 startFrame=random[0..0.5] cycles=1.0 timeMode=0 fps=30.0 sprites=["Sprite 'snowflake_0' (sharedassets0.assets:47)", "Sprite 'snowflake_1' (sharedassets0.assets:126)"]
+   Renderer: enabled=True renderMode=0 sortOrder=1 layerID=0 sortFudge=0.0 minPS=0.0 maxPS=0.5 materials=["Material 'Default-ParticleSystem' (sharedassets0.assets:2)"] renderAlign=0 flip={'x': 0.0, 'y': 0.0, 'z': 0.0}
+      material 'Default-ParticleSystem' tex _MainTex -> Texture2D 'Default-ParticleSystem' (sharedassets0.assets:9)
+      material color _CameraFadeParams = {'r': 0.0, 'g': inf, 'b': 0.0, 'a': 0.0}
+      material color _Color = {'r': 1.0, 'g': 1.0, 'b': 1.0, 'a': 1.0}
+      material color _ColorAddSubDiff = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 0.0}
+      material color _EmissionColor = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 1.0}
+      material color _SoftParticleFadeParams = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 0.0}
+      material color _SpecColor = {'r': 0.5, 'g': 0.5, 'b': 0.5, 'a': 1.0}
+      shader -> Shader '' (sharedassets0.assets:34)
+== ParticleSystem 504 on GO 'FinalSnow 2'
+   lengthInSec = 25.0
+   simulationSpeed = 1.0
+   looping = True
+   prewarm = True
+   playOnAwake = True
+   useUnscaledTime = False
+   autoRandomSeed = True
+   scalingMode = 1
+   moveWithTransform = 0
+   stopAction = 0
+   startDelay = const 0
+   Initial.startLifetime = const 12
+   Initial.startSpeed = random[0.65..2]
+   Initial.startSize = random[0.075..0.6]
+   Initial.startRotation = random[0..0]
+   Initial.gravityModifier = const 0
+   Initial.startColor = random between (0.986,1.000,1.000,1.000) and (0.939,1.000,0.996,0.824)
+   Initial.maxNumParticles = 200 size3D=False
+   Shape type=4 angle=0.0 radius={'value': 8.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}} pos={'x': 0.0, 'y': 0.0, 'z': 0.0} rot={'x': 0.0, 'y': 0.0, 'z': 0.0} scale={'x': 1.0, 'y': 1.0, 'z': 1.0} boxThick={'x': 0.0, 'y': 0.0, 'z': 0.0} randDir=0.0 sphDir=0.0 arc={'value': 360.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}}
+   Emission rateOverTime=const 10 rateOverDistance=const 0 bursts=0
+   RotationModule: x=random[0..0] y=random[0..0] curve=random[-0.785398..0.785398] separateAxes=False
+   NoiseModule: strength=const 0.2 strengthY=const 1 strengthZ=const 1 separateAxes=False frequency=0.25999999046325684 damping=True octaves=1 octaveMultiplier=0.5 octaveScale=2.0 quality=1 scrollSpeed=const 0.4 remap=curve x1 [(0:-1), (1:1)] remapY=curve x1 [(0:-1), (1:1)] remapZ=curve x1 [(0:-1), (1:1)] remapEnabled=False positionAmount=const 1.2 rotationAmount=const 0 sizeAmount=const 0
+   ColorOverLifetime: gradient colors 0.00:(1.00,1.00,1.00), 1.00:(1.00,1.00,1.00) alpha 0.00:1.00, 0.87:1.00, 1.00:0.48
+   UV(TextureSheet) mode=1 tiles=1x1 anim=0 frameOverTime=const 0.375 startFrame=random[0..0.5] cycles=1.0 timeMode=0 fps=30.0 sprites=["Sprite 'snowflake_0' (sharedassets0.assets:47)", "Sprite 'snowflake_1' (sharedassets0.assets:126)"]
+   Renderer: enabled=True renderMode=0 sortOrder=25 layerID=0 sortFudge=0.0 minPS=0.0 maxPS=0.5 materials=["Material 'Default-ParticleSystem' (sharedassets0.assets:2)"] renderAlign=0 flip={'x': 0.0, 'y': 0.0, 'z': 0.0}
+      material 'Default-ParticleSystem' tex _MainTex -> Texture2D 'Default-ParticleSystem' (sharedassets0.assets:9)
+      material color _CameraFadeParams = {'r': 0.0, 'g': inf, 'b': 0.0, 'a': 0.0}
+      material color _Color = {'r': 1.0, 'g': 1.0, 'b': 1.0, 'a': 1.0}
+      material color _ColorAddSubDiff = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 0.0}
+      material color _EmissionColor = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 1.0}
+      material color _SoftParticleFadeParams = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 0.0}
+      material color _SpecColor = {'r': 0.5, 'g': 0.5, 'b': 0.5, 'a': 1.0}
+      shader -> Shader '' (sharedassets0.assets:34)
+== ParticleSystem 509 on GO 'Glitter1'
+   lengthInSec = 3.0
+   simulationSpeed = 1.0
+   looping = False
+   prewarm = False
+   playOnAwake = True
+   useUnscaledTime = False
+   autoRandomSeed = True
+   scalingMode = 2
+   moveWithTransform = 0
+   stopAction = 0
+   startDelay = const 1
+   Initial.startLifetime = random[0.45..1]
+   Initial.startSpeed = random[30..20]
+   Initial.startSize = random[0.6..0.2]
+   Initial.startRotation = const 0
+   Initial.gravityModifier = const 0
+   Initial.startColor = color (0.922,0.639,1.000,1.000)
+   Initial.maxNumParticles = 1000 size3D=False
+   Shape type=0 angle=0.0 radius={'value': 0.05000000074505806, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}} pos={'x': 0.0, 'y': 0.0, 'z': 0.0} rot={'x': 0.0, 'y': 0.0, 'z': 0.0} scale={'x': 1.0, 'y': 1.0, 'z': 1.0} boxThick={'x': 0.0, 'y': 0.0, 'z': 0.0} randDir=0.0 sphDir=0.0 arc={'value': 360.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}}
+   Emission rateOverTime=const 0 rateOverDistance=const 0 bursts=1
+      burst time=0.0 count=const 100 cycles=1 interval=0.009999999776482582 prob=1.0
+   SizeModule: curve=curve x2 [(0:1), (1:0)] y=curve x1 [(0:0), (1:1)] z=curve x1 [(0:0), (1:1)] separateAxes=False
+   ClampVelocityModule: x=const 1 y=const 1 z=const 1 magnitude=const 1 separateAxis=False inWorldSpace=False multiplyDragByParticleSize=True multiplyDragByParticleVelocity=True dampen=0.3199999928474426 drag=const 0
+   ColorOverLifetime: gradient colors 0.00:(1.00,1.00,1.00), 0.14:(0.85,0.45,1.00), 1.00:(0.96,0.88,1.00) alpha 0.00:1.00, 0.12:0.00, 0.24:1.00, 0.34:0.00, 0.46:1.00, 0.61:0.00, 0.75:1.00, 1.00:0.00
+   Renderer: enabled=True renderMode=0 sortOrder=30 layerID=0 sortFudge=0.0 minPS=0.0 maxPS=0.5 materials=["Material 'eff_glitter_1' (sharedassets0.assets:4)"] renderAlign=0 flip={'x': 0.0, 'y': 0.0, 'z': 0.0}
+      material 'eff_glitter_1' tex _MainTex -> Texture2D 'Eff_Glitter' (sharedassets0.assets:21)
+      material color _Color = {'r': 1.0, 'g': 1.0, 'b': 1.0, 'a': 1.0}
+      shader -> Shader '' (sharedassets0.assets:35)
+== ParticleSystem 508 on GO 'Particle System'
+   lengthInSec = 1.0
+   simulationSpeed = 1.0
+   looping = True
+   prewarm = False
+   playOnAwake = True
+   useUnscaledTime = False
+   autoRandomSeed = True
+   scalingMode = 1
+   moveWithTransform = 1
+   stopAction = 0
+   startDelay = const 0
+   Initial.startLifetime = const 1
+   Initial.startSpeed = random[0.5..0.8]
+   Initial.startSize = random[0.5..1]
+   Initial.startRotation = const 0
+   Initial.gravityModifier = const 0
+   Initial.startColor = random between (0.407,0.911,0.991,1.000) and (0.953,0.901,0.319,1.000)
+   Initial.maxNumParticles = 1000 size3D=False
+   Shape type=4 angle=25.0 radius={'value': 1.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}} pos={'x': 0.0, 'y': 0.0, 'z': 0.0} rot={'x': 0.0, 'y': 0.0, 'z': 0.0} scale={'x': 1.0, 'y': 1.0, 'z': 1.0} boxThick={'x': 0.0, 'y': 0.0, 'z': 0.0} randDir=0.0 sphDir=0.0 arc={'value': 360.0, 'mode': 0, 'spread': 0.0, 'speed': {'minMaxState': 0, 'scalar': 1.0, 'minScalar': 1.0, 'maxCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}, 'minCurve': {'m_Curve': [], 'm_PreInfinity': 2, 'm_PostInfinity': 2, 'm_RotationOrder': 4}}}
+   Emission rateOverTime=const 10 rateOverDistance=const 0 bursts=0
+   RotationModule: x=random[0..0] y=random[0..0] curve=random[0.610865..0.785398] separateAxes=False
+   Renderer: enabled=True renderMode=0 sortOrder=20 layerID=0 sortFudge=0.0 minPS=0.0 maxPS=0.5 materials=["Material 'eff_glitter_Buratino' (sharedassets0.assets:5)"] renderAlign=0 flip={'x': 0.0, 'y': 0.0, 'z': 0.0}
+      material 'eff_glitter_Buratino' tex _MainTex -> Texture2D 'Eff_Glitter _Buratino' (sharedassets0.assets:13)
+      material color _CameraFadeParams = {'r': 0.0, 'g': inf, 'b': 0.0, 'a': 0.0}
+      material color _Color = {'r': 1.0, 'g': 1.0, 'b': 1.0, 'a': 1.0}
+      material color _ColorAddSubDiff = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 0.0}
+      material color _EmisColor = {'r': 0.20000000298023224, 'g': 0.20000000298023224, 'b': 0.20000000298023224, 'a': 0.0}
+      material color _EmissionColor = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 1.0}
+      material color _Flip = {'r': 1.0, 'g': 1.0, 'b': 1.0, 'a': 1.0}
+      material color _RendererColor = {'r': 1.0, 'g': 1.0, 'b': 1.0, 'a': 1.0}
+      material color _SoftParticleFadeParams = {'r': 0.0, 'g': 0.0, 'b': 0.0, 'a': 0.0}
+      shader -> ext3:10753

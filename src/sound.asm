@@ -941,8 +941,10 @@ applyVoice:
 
 ; ----------------------------------------------------------------------------
 ; playSfx — сыграть звуковой эффект. Вызывает game.asm.
-; Вход:  A = 1 — подбор предмета, 2 — щелчок интерфейса, 3 — «заперто»,
-;        4 — ранение или гибель, 5 — фанфары победы.
+; Вход:  A = номер эффекта оригинала: 1 Collect_Point_01 (подбор), 2 Menu_
+;        Navigate_00 (щелчок), 3 Menu_Navigate_03 (отказ), 4 Hero_Death_00
+;        (ранение), 5 Jingle_Win_01 (победа), 6 Explosion_00, 7 Jingle_
+;        Achievement_00, 8 Jingle_Achievement_01, 9 Menu_Navigate_01 (курсор).
 ; С General Sound номер только запоминается в gsRequest, а играет эффект
 ; ближайший тик (sound -> gsPlay). Без неё sfxPtr указывает на начало
 ; эффекта из Build/effects.inc; новый эффект сразу заменяет звучащий.
@@ -968,9 +970,10 @@ playSfx:
     ld (sfxPtr),de
     ret
 
-; Адреса пяти эффектов для AY, по номерам 1..5.
+; Адреса девяти эффектов для AY, по номерам 1..9.
 sfxTable:
     dw sfxPickup,sfxTick,sfxLocked,sfxHurt,sfxWin
+    dw sfxExplosion,sfxAchieve,sfxAchieve2,sfxCursor
 ; Сами эффекты (делает tools/effects.py): на тик слово (громкость << 12) |
 ; период, слово 0 — конец эффекта.
     include "../Build/effects.inc"

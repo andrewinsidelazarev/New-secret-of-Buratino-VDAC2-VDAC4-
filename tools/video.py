@@ -3,6 +3,7 @@ from pathlib import Path
 import struct
 from PIL import Image, ImageOps
 import numpy as np
+import story
 
 
 def load(group, name):
@@ -78,13 +79,121 @@ def rgb565(pic):
     r,g,b=np.moveaxis(pic[:,:,:3].astype(np.uint32),2,0)
     return (((r*31+127)//255)<<11 | ((g*63+127)//255)<<5 | ((b*31+127)//255)).astype('<u2')
 
+def quantize_ny(pixels, k=255, rounds=24):
+    """k-means (k-means++ по весу) в пространстве цвета, умноженного на
+    альфу: так ошибка соответствует тому, что видно поверх фона. Вход —
+    массив 4444 (N,4) со значениями 0..15, альфа > 0. Выход: палитра (k,4)
+    и номер цвета палитры для каждой точки."""
+    u, inv, cnt = np.unique(pixels, axis=0, return_inverse=True, return_counts=True)
+    X = np.c_[u[:, :3] * u[:, 3:4] / 15.0, u[:, 3] * 4.0]
+    rng = np.random.default_rng(1)
+    k = min(k, len(u))
+    C = [X[np.argmax(cnt)]]
+    d = ((X - C[0]) ** 2).sum(1)
+    for _ in range(1, k):
+        C.append(X[rng.choice(len(X), p=d * cnt / (d * cnt).sum())])
+        d = np.minimum(d, ((X - C[-1]) ** 2).sum(1))
+    C = np.array(C)
+    for _ in range(rounds):
+        lab = ((X[:, None] - C[None]) ** 2).sum(-1).argmin(1)
+        for j in range(k):
+            m = lab == j
+            if m.any():
+                C[j] = (X[m] * cnt[m, None]).sum(0) / cnt[m].sum()
+    lab = ((X[:, None] - C[None]) ** 2).sum(-1).argmin(1)
+    a = np.clip(np.rint(C[:, 3] / 4), 1, 15)
+    rgb = np.clip(np.rint(C[:, :3] * 15 / a[:, None]), 0, 15)
+    return np.c_[rgb, a].astype(int), lab[inv.ravel()]
+
+
+def build_skins(base, colors):
+    """Зимние и новогодние спрайты для блока R (src/skin.asm). Возвращает
+    байты для RAM_G с адреса base и фрагменты списка для страницы кода."""
+    import skins
+    ram = bytearray()
+    frag = {}
+    # Зима: 48 ячеек 32x40 (спрайт 64x80 с удвоенными точками), формат 15
+    # (4444), общая палитра игры. Рисуются VERTEX2II с номером ячейки.
+    for i in range(48):
+        im = skins.winter_sprite(i).copy()
+        im[im[:, :, 3] == 0] = 0
+        r, g, b, a = (np.moveaxis(im, 2, 0).astype(np.uint16) + 8) // 17
+        packed = a << 12 | r << 8 | g << 4 | b
+        ids = {int(c): colors.setdefault((15, int(c)), len(colors)) for c in np.unique(packed)}
+        ram.extend(bytes(ids[int(c)] for c in packed.ravel()))
+    assert len(ram) == 48 * 1280
+    frag['WinterSetDL'] = (bitmap(base, 32, 40, 15) + physical_size(128, 160) + scale(64))
+    # Новый год: 43 спрайта 64x64, точка спрайта = логическая точка (масштаб
+    # 2), обрезаны по видимой части после перевода альфы в 4 бита. Четыре
+    # палитры 4444 на группы спрайтов (номер 0 — прозрачный).
+    used = skins.NY_USED
+    q = {v: (skins.newyear_sprite(v).astype(int) + 8) // 17 for v in used}
+    feat = {v: (q[v][..., 0] * q[v][..., 3]).sum() - (q[v][..., 2] * q[v][..., 3]).sum() for v in used}
+    order = sorted(used, key=lambda v: feat[v])
+    groups = [order[i::4] for i in range(4)]
+    group_of = {v: gi for gi, g in enumerate(groups) for v in g}
+    ram.extend(bytes(-len(ram) % 4))
+    pal_at = []
+    lut = {}
+    for gi, g in enumerate(groups):
+        px = np.concatenate([q[v].reshape(-1, 4) for v in g])
+        px = px[px[:, 3] > 0]
+        pal, lab = quantize_ny(px)
+        pal_at.append(base + len(ram))
+        entries = [0] + [int(a) << 12 | int(r) << 8 | int(gg) << 4 | int(b) for r, gg, b, a in pal]
+        ram.extend(struct.pack('<256H', *(entries + [0] * (256 - len(entries)))))
+        keys = [tuple(c) for c in px]
+        for key, l in zip(keys, lab):
+            lut[(gi, key)] = l + 1
+    desc = bytearray()
+    offx = bytearray(47)
+    offy = bytearray(47)
+    for v in range(47):
+        if v not in q:
+            continue
+        a = q[v]
+        ys, xs = np.nonzero(a[:, :, 3] > 0)
+        x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+        w, h = int(x1 - x0), int(y1 - y0)
+        gi = group_of[v]
+        addr = base + len(ram)
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                c = a[y, x]
+                ram.append(lut[(gi, tuple(c))] if c[3] > 0 else 0)
+        offx[v], offy[v] = int(x0), int(y0)
+        frag.setdefault('_desc', {})[v] = words(0x2a000000 | pal_at[gi], 0x01000000 | addr,
+                                              0x07000000 | 15 << 19 | w << 9 | h,
+                                              0x08000000 | (2 * w) << 9 | 2 * h)
+    d = frag.pop('_desc')
+    frag['NyDescDL'] = b''.join(d.get(v, d[used[0]]) for v in range(47))
+    frag['NyOffX'] = bytes(offx)
+    frag['NyOffY'] = bytes(offy)
+    frag['NySetDL'] = words(0x29000000) + scale(128)
+    # Снег (src/snow.asm): 19 ячеек 14x14 (skins.SNOW_CELLS), формат 15,
+    # общая палитра игры: белый с красным 14/15 (средний startColor 0,962)
+    # и альфой 1..15 — по 4x4 отсчёта на точку (src/skin.asm, winterPass).
+    ram.extend(bytes(-len(ram) % 4))
+    cells = base + len(ram)
+    for sprite, sz, angle in skins.SNOW_CELLS:
+        a = np.rint(skins.snow_cell(sprite, sz, angle) * skins.SNOW_ALPHA * 15).astype(int)
+        for v in a.ravel():
+            ram.append(colors.setdefault((15, int(v) << 12 | 0xeff), len(colors)) if v else 0)
+    n = skins.SNOW_CELL
+    frag['SnowSetDL'] = (bitmap(cells, n, n, 15) + physical_size(2 * n, 2 * n) + scale(128))
+    return ram, frag
+
+
 def build():
     ram = bytearray(2048)
     colors = {(15,0): 0}
     fragments = {}
     textures = {}
 
-    def alloc(im, shrink=True, force_scale=None, opaque=False):
+    # fence: ниже этого адреса новые картинки не делят нули с соседями
+    # (область школы подкачивается целиком, src/upload.asm).
+    fence = [2048]
+    def alloc(im, shrink=True, force_scale=None, opaque=False, share=True):
         # Store repeated 2x2 pixels once. Never reduce fine lettering or thin outlines.
         im = np.asarray(im).copy()
         im[im[:, :, 3] == 0] = 0
@@ -103,19 +212,19 @@ def build():
         fmt=14 if opaque else 15
         ids = np.array([colors.setdefault((fmt,int(c)), len(colors)) for c in table], dtype=np.uint8)
         content = ids[ind].tobytes()
-        addr = textures.get(content)
+        addr = textures.get(content) if share else None
         if addr is None:
             # RAM_G is byte-addressable. Share consecutive transparent margins.
             tail=len(ram)-len(ram.rstrip(b'\0'))
             head=len(content)-len(content.lstrip(b'\0'))
-            shared=min(head,tail,len(ram)-2048)
+            shared=min(head,tail,len(ram)-fence[0]) if share else 0
             addr = len(ram)-shared
             textures[content] = addr
             ram.extend(content[shared:])
         return bitmap(addr, im.shape[1], im.shape[0],14 if opaque else 15) + scale(n)
 
-    def fixed(pic, shrink=True):
-        return alloc(pic, shrink=shrink) + size(*pic.size) + words(0x06000000)
+    def fixed(pic, shrink=True, share=True):
+        return alloc(pic, shrink=shrink, share=share) + size(*pic.size) + words(0x06000000)
 
     # Separate RGB565 palettes for the two fixed screens. No shared
     # transfer or page replacement is needed at scene transitions.
@@ -127,13 +236,14 @@ def build():
         return np.asarray(im)
 
     title=indexed(title_art(),512)
-    dl=common()+words(0x2a000200)+bitmap(len(ram),256,192,14)+scale(64)+words(0x06000000)
-    ram.extend(title.tobytes())
-    for y,h,ty in title_spans(192):
-        dl+=words(0x1a000000|ty)
-        for x,w,tx in title_spans(256):
-            dl+=physical_size(w,h)+words(0x17000000|tx,0x40000000|(x<<15)|y)
-    fragments['TitleDL']=dl+words(0x2a000000,0x17000000,0x1a000000)
+    def title_dl(addr):
+        dl=common()+words(0x2a000200)+bitmap(addr,256,192,14)+scale(64)+words(0x06000000)
+        for y,h,ty in title_spans(192):
+            dl+=words(0x1a000000|ty)
+            for x,w,tx in title_spans(256):
+                dl+=physical_size(w,h)+words(0x17000000|tx,0x40000000|(x<<15)|y)
+        return dl+words(0x2a000000,0x17000000,0x1a000000)
+    fragments['TitleDL']=title_dl(0)    # адрес — в конце, в блоке R
     # A single constant white texel forms the language strip and its rules.
     solid = alloc(Image.new('RGBA', (1, 1), 'white'), force_scale=0) + words(0x06000000)
     fragments['ChooseDL'] = (solid + size(512, 56) + words(0x04000000, vertex(0,164))
@@ -158,15 +268,56 @@ def build():
     cyan=alloc(Image.new('RGBA',(1,1),'cyan'),force_scale=0)+words(0x06000000)
     fragments['ReaderDL'] = (cyan + size(480,224)+words(vertex(16,16))
         +outline(0,0,512,256,0xff00ff)+words(0x04ffffff))
-    fragments['SelectItemDL'] = (outline(0,0,512,256,0xbfbfbf)
-        +outline(384,80,96,96,0x00ffff)+words(0x04ffffff))
-    fragments['IntroMenuDL'] = (solid + rect(160,64,256,96,0)
-        +rect(176,80,224,64,0xff00ff)+frame(160,64,256,96,0x00ffff)+solid)
-    fragments['IntroFirstDL'] = rect(176,96,224,16,0)
-    fragments['IntroSecondDL'] = rect(176,112,224,16,0)
-    fragments['MusicBoxDL'] = (solid + rect(32,64,448,96,0x0000bf)
-        +rect(48,80,416,64,0xff00ff)+frame(32,64,448,96,0xffff00)
+    fragments['SelectItemDL'] = (outline(0,0,512,256,story.WIN_RGB['w'])
+        +outline(384,80,96,96,story.WIN_RGB['c'])+words(0x04ffffff))
+    # Меню «Введение / Игра»: SetSelectionMenu(RectInt(10,4,16,6), "M.C..W")
+    # — заливка M, буквы '.', узор рамки C на фоне '.', выбранная строка —
+    # буквы W на полосе '.'. Рамка — тот же узор R8 (outline), что у окон.
+    W=story.WIN_RGB
+    fragments['IntroMenuDL'] = (solid + rect(160,64,256,96,W['.'])
+        +rect(176,80,224,64,W['M'])+outline(160,64,256,96,W['C'])+solid)
+    fragments['IntroFirstDL'] = rect(176,96,224,16,W['.'])
+    fragments['IntroSecondDL'] = rect(176,112,224,16,W['.'])
+    # Шкатулка: окно 46, SetMenuRect(RectInt(2,4,28,6)), цвета "M.Yb".
+    fragments['MusicBoxDL'] = (solid + rect(32,64,448,96,W['b'])
+        +rect(48,80,416,64,W['M'])+outline(32,64,448,96,W['Y'])
         +words(0x04000000))
+    # Окно сообщения (src/window.asm). Картинка 1x1 точка на каждый цвет
+    # Unity: заливки рисуются ими при белом COLOR_RGB, а COLOR_RGB того же
+    # цвета красит шашечки рамки и буквы.
+    texel_dl=b''
+    for letter in story.WIN_COLORS:
+        rgb=story.WIN_RGB[letter]
+        d=alloc(Image.new('RGBA',(1,1),(rgb>>16,rgb>>8&255,rgb&255,255)),force_scale=0,opaque=True)
+        texel_dl+=d[:4]+words(0x04000000|rgb)
+        layout=d[4:]
+    fragments['WinColorsDL']=texel_dl
+    fragments['WinTexelDL']=words(0x06000000)+layout     # CELL(0), раскладка 1x1, A = E = 0
+    # Рамка окна (window.asm frame) — готовыми кусками узора outline самого
+    # большого окна, 32x16 клеток, в текселях по 4 физ. точки (масштаб 64):
+    # 0 — фон рамки, 1 — узор. Углы 8x8 свои; верхняя и нижняя средние полосы
+    # одинаковы, левая и правая тоже (story.frame_grid) — от них берётся
+    # часть нужной длины. Цвета 0 и 1 даёт палитра пары (фон, узор) окна:
+    # WinPalettes, по 4 байта (RGB565) на пару story.frame_pairs().
+    grid=np.array(story.frame_grid(32,16),dtype=np.uint8)
+    def raw(a):
+        addr=len(ram)
+        ram.extend(np.ascontiguousarray(a).tobytes())
+        return addr
+    hmid,vmid=grid[:8,8:-8],grid[8:-8,:8]
+    assert (grid[-8:,8:-8]==hmid).all() and (grid[8:-8,-8:]==vmid).all()
+    corners=[raw(c) for c in (grid[:8,:8],grid[:8,-8:],grid[-8:,:8],grid[-8:,-8:])]
+    fragments['WinCornerDL']=words(0x07000000|14<<19|8<<9|8)+scale(64)+physical_size(32,32)
+    fragments['WinCornersDL']=words(*(0x01000000|a for a in corners))
+    fragments['WinMidHDL']=bitmap(raw(hmid),*hmid.shape[::-1],14)
+    fragments['WinMidVDL']=bitmap(raw(vmid),*vmid.shape[::-1],14)
+    ram.extend(bytes(-len(ram)%4))
+    win_palettes=len(ram)
+    for pair in story.frame_pairs():
+        for letter in pair:
+            rgb=story.WIN_RGB[letter]
+            pic=np.array([[[rgb>>16,rgb>>8&255,rgb&255]]],dtype=np.uint8)
+            ram.extend(rgb565(pic).tobytes())
     fragments['StartDL'] = common()
     panel=panel_art()
     indices=indexed(panel,1024)
@@ -181,6 +332,9 @@ def build():
     assert not panel[~covered].any()
     fragments['HudDL']=dl+words(0x2a000000)
 
+    # Область F финала (finale.py): от конца панели до текстур героя. В
+    # финале её содержимое не видно, и на это время туда заливаются атласы.
+    finale_start = len(ram)
     # Parallax backgrounds: City, Forest (1024x128 -> two 512x128 halves)
     for k, n in [('City', 'city'), ('Forest', 'forest')]:
         im = load('backgrounds', f'bubgnd_{n}01')
@@ -189,14 +343,16 @@ def build():
             fragments[k + str(j) + 'DL'] = fixed(part)
 
     # Exact Unity School hallway (512x192 seamless strip at 0.5x scale)
-    fragments['School0DL'] = fixed(load('backgrounds', 'bubgnd_school00'), shrink=False)
+    # Школа — отдельным куском: на её место при нарядах заливаются
+    # подземелья (upload.asm), поэтому соседи не делят с ней нули.
+    fragments['School0DL'] = fixed(load('backgrounds', 'bubgnd_school00'), shrink=False, share=False)
+    fence[0] = len(ram)
 
-    # Exact Unity Dungeon_Red & Dungeon_Magenta (1024x192 -> two 512x192 halves, 2x2 shrunk)
-    for k, n in [('DungRed', 'dungeon_red00'), ('DungMag', 'dungeon_magenta00')]:
-        im = load('backgrounds', f'bubgnd_{n}')
+    # Exact Unity Dungeon_Red & Dungeon_Magenta (1024x192 -> two 512x192
+    # halves, 2x2 shrunk): кладутся в конец, в блок R (см. ниже).
+    for k in ('DungRed', 'DungMag'):
         for j in range(2):
-            part = im.crop((j * 512, 0, j * 512 + 512, 192))
-            fragments[k + str(j) + 'DL'] = fixed(part)
+            fragments[k + str(j) + 'DL'] = b''
 
     # Twinkling sky star (bustars01_0: 16x16, 2x2 shrunk -> 8x8 = 64 B)
     fragments['StarDL'] = fixed(load('backgrounds', 'bustars01'))
@@ -223,19 +379,38 @@ def build():
             count[i]=0
     anim=Image.fromarray((table[indices]*17).reshape(pixels.shape).astype(np.uint8))
     fragments['TileSizeDL'] = size(64, 64) + words(0x06000000)
-    fragments['TileDL'] = b''.join(alloc(cell(tiles, i, 64),opaque=True) for i in range(256))
+    # Тайлы, которых нет ни на картах, ни в заменах (logic.RULES), ни в
+    # значках окон (story.UNUSED_TILES), картинки не получают: описатель
+    # смотрит на пустую точку.
+    blank=alloc(Image.new('RGBA',(1,1)),force_scale=0)
+    fragments['TileDL'] = b''.join(blank if i in story.UNUSED_TILES else
+                                   alloc(cell(tiles, i, 64),opaque=True) for i in range(256))
     # R8 TileData.translationIndex, read by MapModule.UpdateRowTileMap.
     # Preserve the logic tile ID (events and collisions still address it).
-    translate = {15:8,33:11,35:5,48:13,58:14,71:19,75:32,80:28,81:29,88:24,
-                 91:33,94:22,95:23,108:25,109:26,113:27,117:16,118:17,119:18,
-                 125:30,143:9,161:12,199:21,200:20,232:31}
+    translate = story.TRANSLATE
     alternate = load('tiles','butrans00')
     index = bytearray([255]*256)
     for i, tid in enumerate(translate):
         index[tid] = i
     fragments['LangTileMap'] = bytes(index)
-    fragments['LangTileDL'] = b''.join(alloc(cell(alternate,n,64),opaque=True) for n in translate.values())
+    fragments['LangTileDL'] = b''.join(blank if t in story.UNUSED_TILES else
+                                       alloc(cell(alternate,n,64),opaque=True) for t,n in translate.items())
     fragments['AnimDL'] = b''.join(alloc(cell(anim, i, 64)) for i in range(32))
+    # render.asm tileDesc: у соседних тайлов с той же раскладкой в список
+    # идёт только BITMAP_SOURCE. Ключ раскладки — байт 4 xor байт 6
+    # описателя (байты 0 и 2 BITMAP_LAYOUT): он должен однозначно задавать
+    # слова 1..3 (LAYOUT, TRANSFORM_A, TRANSFORM_E) во всех трёх таблицах
+    # тайлов, а 255 значит «раскладки ещё не было».
+    rest = {}
+    for name in ('TileDL', 'LangTileDL', 'AnimDL'):
+        t = fragments[name]
+        for k in range(0, len(t), 16):
+            key = t[k + 4] ^ t[k + 6]
+            assert rest.setdefault(key, t[k + 4:k + 16]) == t[k + 4:k + 16], (name, k // 16)
+    assert 255 not in rest
+    # Конец области F: дальше текстуры, которые нужны и в финале. Забор не
+    # даёт им делить с областью F нули.
+    fence[0] = finale_end = len(ram)
 
     # Hero & enemy sprites from buheros00 (80x80) and buhero_legs00 (32x32)
     hero = load('heroes', 'buheros00')
@@ -274,6 +449,10 @@ def build():
         cell(hero, 27, 80),
     ]
     fragments['ActorDL'] = b''.join(alloc(pic) for pic in small_actors)
+    # Головы для значков окон (Карабас, дровосек, Буратино, дух): видимая в
+    # рамке значка середина 64x64 картинки 80x80.
+    fragments['HeadDL'] = b''.join(alloc(cell(hero, n, 80).crop((8, 8, 72, 72)))
+                                   for n in story.HEADS)
 
     # Exact Unity 2-tile-tall composite sprites at native 1x pixel-art resolution (56x72 -> displayed 112x144 with scale(64))!
     # Anchor inside 56x72: (cx, cy) -> default cx=28 (Fox Right uses cx=36, Fox Left uses cx=20), cy=52 (world_y=0 -> drawY = 384 - 104*2 = 176!).
@@ -419,7 +598,11 @@ def build():
 
     icons = load('icons', 'buicons00')
     fragments['NoneEnDL'] = alloc(cell(alternate,0,64))
-    fragments['IconsDL'] = b''.join(alloc(cell(icons, i, 64)) for i in range(35))
+    # Английские значки предметов (butrans00), как в Unity для окон и сумки.
+    fragments['IconsEnDL'] = b''.join(alloc(cell(alternate,n,64)) for n in story.ICONS_EN)
+    # Значки 2 (билет, только в первой игре) и 33 (скрытые отметки) не
+    # показываются никогда.
+    fragments['IconsDL'] = b''.join(blank if i in (2, 33) else alloc(cell(icons, i, 64)) for i in range(35))
     font = load('fonts', 'bufont00_white')
     # All letters, punctuation and arrows in R8 are lossless 2x2 repeats.
     # IDs 116..127 are decorations, not used by the text renderer.
@@ -440,6 +623,63 @@ def build():
     # for the label of the sound scheme in the top right corner.
     addr=struct.unpack_from('<I',alloc(load('fonts','zx48_rom_font'),False))[0]&0x3fffff
     fragments['RomFontDL']=bitmap(addr,8,8)+size(16,16)+scale(64)
+    # --- Блок R: подкачиваемая часть RAM_G (src/skin.asm) ----------------
+    # Обычно здесь два подземелья и картинка заставки. Когда на улицах зима
+    # или Новый год (монета 1000 или ордер 28), сюда заливаются зимние и
+    # новогодние спрайты (Build/skins.bin), а подземелья по очереди со
+    # школой живут на месте школы (варианты ...SDL). Ничего после блока R
+    # не размещается, и он не делит байты с соседями.
+    ram.extend(bytes(-len(ram) % 4))
+    skin_base = len(ram)
+    for k, n in [('DungRed', 'dungeon_red00'), ('DungMag', 'dungeon_magenta00')]:
+        im = load('backgrounds', f'bubgnd_{n}')
+        for j in range(2):
+            part = im.crop((j * 512, 0, j * 512 + 512, 192))
+            fragments[k + str(j) + 'DL'] = fixed(part, share=False)
+    dung_size = len(ram) - skin_base
+    title_addr = len(ram)
+    ram.extend(title.tobytes())
+    fragments['TitleDL'] = title_dl(title_addr)
+    skin_end = len(ram)
+    school_base = struct.unpack_from('<I', fragments['School0DL'])[0] & 0x3fffff
+    school_size = 512 * 192
+    # Область школы не делит байты ни с кем: подземелье затрёт её целиком.
+    for k, b in fragments.items():
+        if k.endswith('SDL') or k == 'School0DL' or len(b) < 4:
+            continue
+        for w in range(0, len(b) - 3, 4):
+            v = struct.unpack_from('<I', b, w)[0]
+            if v >> 24 == 1:
+                a = v & 0x3fffff
+                assert not school_base <= a < school_base + school_size, (k, a)
+    assert dung_size <= school_size, (dung_size, school_size)
+    for k in ('DungRed0', 'DungRed1', 'DungMag0', 'DungMag1'):
+        b = bytearray(fragments[k + 'DL'])
+        a = struct.unpack_from('<I', b)[0] & 0x3fffff
+        struct.pack_into('<I', b, 0, 0x01000000 | (school_base + a - skin_base))
+        fragments[k + 'SDL'] = bytes(b)
+    # backdrop (render.asm) рисует половины фона полосами: у обеих половин
+    # одной картинки LAYOUT, A, E и размер должны совпадать.
+    for a, b in [('City0', 'City1'), ('Forest0', 'Forest1'), ('DungRed0', 'DungRed1'),
+                 ('DungMag0', 'DungMag1'), ('DungRed0S', 'DungRed1S'), ('DungMag0S', 'DungMag1S')]:
+        fa, fb = fragments[a + 'DL'], fragments[b + 'DL']
+        assert len(fa) == len(fb) == 28 and fa[4:] == fb[4:], (a, b)
+    for k in ('City0', 'Forest0', 'DungRed0', 'DungMag0', 'School0'):
+        f = fragments[k + 'DL']
+        # SIZE_H: ширина 1024 (бит 3), высота меньше 512; A = 64 или 128.
+        assert f[8] in (64, 128) and struct.unpack_from('<I', f, 16)[0] == 0x29000008, k
+    import finale
+    # Звёзды финала (finale.star_plan) рисуются цветом текстуры звезды StarDL:
+    # 8x8 текселей, один светится — белый непрозрачный основной палитры.
+    star_src = struct.unpack_from('<I', fragments['StarDL'], 0)[0] & 0x3fffff
+    star_tex = set(ram[star_src:star_src + 64])
+    assert len(star_tex) == 2 and 0 in star_tex, star_tex
+    finale.emit(fragments, finale_start, finale_end, skin_base, max(star_tex))
+    skin_ram, skin_frag = build_skins(skin_base, colors)
+    assert skin_base + len(skin_ram) <= skin_end, (len(skin_ram), skin_end - skin_base)
+    Path('Build/skins.bin').write_bytes(bytes(skin_ram) + bytes(-len(skin_ram) % 16384))
+    print(f'skins {len(skin_ram)} / {skin_end - skin_base} B at {skin_base:#x}', flush=True)
+
     assert len(colors) <= 256, len(colors)
     for (fmt,c), i in colors.items():
         struct.pack_into('<H', ram, i * 2, c)
@@ -453,17 +693,29 @@ def build():
             dark=(c&0xf000)|round(red*40/255)<<8|round(green*40/255)<<4|round(blue*56/255)
         struct.pack_into('<H',ram,1536+i*2,dark)
     print(f'FT812 RAM_G = {len(ram)} / 1048576, {len(colors)} colors', flush=True)
-    assert len(ram) <= 1048576
+    assert len(ram) <= 1048576, len(ram)
     pages = (len(ram) + 16383) // 16384
     ram.extend(bytes(pages * 16384 - len(ram)))
     Path('Build/video.bin').write_bytes(ram)
     # Fixed menu graphics are also accessible in the PAGE0 world bank.
     ui_names = {'TitleDL','ReaderDL','IntroMenuDL','IntroFirstDL','IntroSecondDL',
-                'SelectItemDL','MusicBoxDL','NoneEnDL','ChooseDL'}
+                'SelectItemDL','MusicBoxDL','NoneEnDL','ChooseDL','WinColorsDL',
+                'WinTexelDL','WinCornerDL','WinCornersDL','WinMidHDL','WinMidVDL',
+                'HeadDL','IconsEnDL'}
     with open('Build/video.inc','w') as video, open('Build/video_ui.inc','w') as ui:
         video.write(f'VideoPages equ {pages}\n')
+        video.write(f'WinPalettes equ {win_palettes}   ; палитры рамок окон\n')
+        video.write(f'SkinBase equ {skin_base}\nSkinSize equ {skin_end - skin_base}\n'
+                    f'SkinBytes equ {len(skin_ram)}\nSchoolBase equ {school_base}\n'
+                    f'SchoolSize equ {school_size}\nDungSize equ {dung_size}\n')
         for k,b in fragments.items():
             f=ui if k in ui_names else video
+            f.write(f'{k}:\n')
+            for n in range(0,len(b),16):
+                f.write('    db '+','.join(map(str,b[n:n+16]))+'\n')
+            f.write(f'{k}Len equ $-{k}\n')
+    with open('Build/video_skin.inc','w') as f:
+        for k,b in skin_frag.items():
             f.write(f'{k}:\n')
             for n in range(0,len(b),16):
                 f.write('    db '+','.join(map(str,b[n:n+16]))+'\n')

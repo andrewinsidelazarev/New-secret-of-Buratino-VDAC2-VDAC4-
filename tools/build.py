@@ -36,7 +36,7 @@ def main():
     env['PYTHONPATH'] = os.pathsep.join(EXTRA_PYTHONPATH + existing)
 
     steps = ['video.py', 'music.py', 'fm_music.py', 'effects.py']
-    steps += ['story.py', 'assemble.py', 'verify.py', 'frames.py', 'sound_check.py', 'check.py']
+    steps += ['story.py', 'assemble.py', 'verify.py', 'frames.py', 'sound_check.py', 'check.py', 'finale_check.py']
     if args.route:
         steps += ['playthrough.py', 'replay.py']
     if args.android:

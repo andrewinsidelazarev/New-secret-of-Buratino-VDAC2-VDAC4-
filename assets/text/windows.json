@@ -1,0 +1,933 @@
+{
+ "46": {
+  "key": "I2_MENU_MUSICBOX_IS_PLAYING",
+  "colors": "M.Yb",
+  "icon": ""
+ },
+ "47": {
+  "key": "I2_MENU_GAME",
+  "colors": "M.W.",
+  "icon": ""
+ },
+ "48": {
+  "key": "I2_MENU_INTRODUCTION",
+  "colors": "M.W.",
+  "icon": ""
+ },
+ "49": {
+  "key": "I2_NO_ITEMS",
+  "colors": ".Gw.",
+  "icon": ""
+ },
+ "50": {
+  "key": "I2_MENU_SELECT_ITEM_TO_USE",
+  "colors": ".Gw.c.",
+  "icon": "ItemIconType.NONE",
+  "sprite": [
+   "buicons00_1",
+   "butrans00_0"
+  ]
+ },
+ "51": {
+  "key": "I2_FONT_TEST__DEBUG",
+  "colors": "Y.yb",
+  "icon": ""
+ },
+ "52": {
+  "key": "I2_INTRO_TEXT_01",
+  "colors": "C.M.",
+  "icon": ""
+ },
+ "53": {
+  "key": "I2_INTRO_TEXT_02",
+  "colors": "C.M.",
+  "icon": ""
+ },
+ "54": {
+  "key": "I2_INTRO_TEXT_03",
+  "colors": "C.M.",
+  "icon": ""
+ },
+ "55": {
+  "key": "I2_INTRO_TEXT_04",
+  "colors": "C.M.",
+  "icon": ""
+ },
+ "56": {
+  "key": "I2_INTRO_TEXT_05",
+  "colors": "C.M.",
+  "icon": ""
+ },
+ "57": {
+  "key": "I2_FLINT_INSTRUCTION_TEXT",
+  "colors": "c.O.",
+  "icon": ""
+ },
+ "58": {
+  "key": "I2_FLINT_TESTAMENT_TEXT",
+  "colors": "M.YbYb",
+  "icon": "HeroSpriteType.BUR_MENU_ICON",
+  "sprite": [
+   "buheros00_28",
+   "buheros00_28"
+  ]
+ },
+ "59": {
+  "key": "I2_JUDGE_ORDER_TEXT",
+  "colors": "WrR.",
+  "icon": ""
+ },
+ "60": {
+  "key": "I2_JUDGE_APPROVED_ORDER_TEXT",
+  "colors": "W.c.g.",
+  "icon": "ItemIconType.APPROVED_JUDGE_ORDER",
+  "sprite": [
+   "buicons00_28",
+   "buicons00_28"
+  ]
+ },
+ "61": {
+  "key": "I2_NOT_ENOUGH_MONEY_1",
+  "colors": "y.M.c.",
+  "icon": "ItemIconType.COIN_1",
+  "sprite": [
+   "buicons00_6",
+   "buicons00_6"
+  ]
+ },
+ "62": {
+  "key": "I2_NOT_ENOUGH_MONEY_2",
+  "colors": "y.R.c.",
+  "icon": "TileType.JUDGE_TOP",
+  "sprite": [
+   "butiles00_184",
+   "butiles00_184"
+  ]
+ },
+ "63": {
+  "key": "I2_TOO_HARD_FOR_DIGGING",
+  "colors": "obW.W.",
+  "icon": "ItemIconType.SHOVEL",
+  "sprite": [
+   "buicons00_7",
+   "buicons00_7"
+  ]
+ },
+ "64": {
+  "key": "I2_BURATINO_HAS_PICKED_SHOVEL",
+  "colors": "G.w.C.",
+  "icon": "ItemIconType.SHOVEL",
+  "sprite": [
+   "buicons00_7",
+   "buicons00_7"
+  ]
+ },
+ "65": {
+  "key": "I2_BURATINO_HAS_PICKED_COPYRIGHT_LETTER",
+  "colors": "O.C.C.",
+  "icon": "TileType.COPPERFEET_SIGN_ANIM",
+  "sprite": [
+   "butiles00_176",
+   "butiles00_176"
+  ]
+ },
+ "66": {
+  "key": "I2_BURATINO_HAS_PICKED_CANDY__JUST_FOR_FUN",
+  "colors": ".Cw.Wr",
+  "icon": "ItemIconType.CANDY",
+  "sprite": [
+   "buicons00_9",
+   "buicons00_9"
+  ]
+ },
+ "67": {
+  "key": "I2_BURATINO_HAS_PICKED_OLD_LOG__JUST_FOR_FUN",
+  "colors": "w.c.c.",
+  "icon": "TileType.FLOOR_BLUE_LOG",
+  "sprite": [
+   "butiles00_156",
+   "butiles00_156"
+  ]
+ },
+ "68": {
+  "key": "I2_BURATINO_HAS_PICKED_LOG_FROM_PILE",
+  "colors": "W.c.w.",
+  "icon": "ItemIconType.LOG",
+  "sprite": [
+   "buicons00_20",
+   "buicons00_20"
+  ]
+ },
+ "69": {
+  "key": "I2_BURATINO_HAS_PICKED_COIN_1000",
+  "colors": "Obo.Y.",
+  "icon": "ItemIconType.COIN_1000",
+  "sprite": [
+   "buicons00_16",
+   "butrans00_7"
+  ]
+ },
+ "70": {
+  "key": "I2_BURATINO_HAS_PICKED_SUBPOENA_LETTER",
+  "colors": "WRR.R.",
+  "icon": "ItemIconType.SUBPOENA_LETTER",
+  "sprite": [
+   "buicons00_26",
+   "buicons00_26"
+  ]
+ },
+ "71": {
+  "key": "I2_BURATINO_HAS_PICKED_PIERROT_KEY",
+  "colors": "CbW.W.",
+  "icon": "ItemIconType.PIERROT_KEY",
+  "sprite": [
+   "buicons00_25",
+   "buicons00_25"
+  ]
+ },
+ "72": {
+  "key": "I2_BURATINO_HAS_PICKED_JIMMY_SET",
+  "colors": "mYO.M.",
+  "icon": "ItemIconType.JIMMY_SET",
+  "sprite": [
+   "buicons00_24",
+   "buicons00_24"
+  ]
+ },
+ "73": {
+  "key": "I2_BURATINO_HAS_PICKED_GLASSES_IN_BOOK",
+  "colors": "mWO.G.",
+  "icon": "ItemIconType.GLASSES",
+  "sprite": [
+   "buicons00_22",
+   "buicons00_22"
+  ]
+ },
+ "74": {
+  "key": "I2_BURATINO_HAS_PICKED_PREMIER_ABC_BOOK",
+  "colors": "YBybyb",
+  "icon": "ItemIconType. ABC_PRIMIER_BOOK",
+  "sprite": [
+   "buicons00_11",
+   "butrans00_6"
+  ]
+ },
+ "75": {
+  "key": "I2_BURATINO_HAS_PICKED_ABC_BOOK__JUST_FOR_FUN",
+  "colors": "WRw.c.",
+  "icon": "ItemIconType. ABC_BOOK",
+  "sprite": [
+   "buicons00_3",
+   "butrans00_1"
+  ]
+ },
+ "76": {
+  "key": "I2_BURATINO_HAS_PICKED_FLINT_BOTTLE_WITH_ELIXIR",
+  "colors": "w.G.Y.",
+  "icon": "ItemIconType.FLINT_BOTTLE_WITH_ELIXIR",
+  "sprite": [
+   "buicons00_31",
+   "buicons00_31"
+  ]
+ },
+ "77": {
+  "key": "I2_BURATINO_HAS_RECEIVED_EMPTY_JAR",
+  "colors": "Y.R.O.",
+  "icon": "ItemIconType.EMPTY_JAR",
+  "sprite": [
+   "buicons00_13",
+   "buicons00_13"
+  ]
+ },
+ "78": {
+  "key": "I2_BURATINO_HAS_RECEIVED_FILLED_JAR__JUST_FOR_FUN",
+  "colors": "C.c.O.",
+  "icon": "ItemIconType.WATER_JAR",
+  "sprite": [
+   "buicons00_14",
+   "buicons00_14"
+  ]
+ },
+ "79": {
+  "key": "I2_BURATINO_HAS_RECEIVED_ZX_SPECTRUM_CASSETTE",
+  "colors": "Y.M.G.",
+  "icon": "ItemIconType.CASSETTE",
+  "sprite": [
+   "buicons00_29",
+   "buicons00_29"
+  ]
+ },
+ "80": {
+  "key": "I2_BURATINO_HAS_APPLIED_GENERAL_LOG_TO_GRILL__JUST_FOR_FUN",
+  "colors": "BwR.y.",
+  "icon": "TileType.GRILL_TOP",
+  "sprite": [
+   "butiles00_34",
+   "butiles00_34"
+  ]
+ },
+ "81": {
+  "key": "I2_BURATINO_HAS_APPLIED_GENERAL_LOG_TO_HOLY_FOUNTAIN",
+  "colors": "BOO.O.",
+  "icon": "ItemIconType.HOLY_LOG",
+  "sprite": [
+   "buicons00_21",
+   "buicons00_21"
+  ]
+ },
+ "82": {
+  "key": "I2_BURATINO_HAS_APPLIED_GENERAL_LOG_TO_FOUNTAIN__JUST_FOR_FUN",
+  "colors": "Byw.w.",
+  "icon": "TileType.FOUNTAIN_BLUE_WATER",
+  "sprite": [
+   "butiles00_195",
+   "butiles00_195"
+  ]
+ },
+ "83": {
+  "key": "I2_BURATINO_HAS_APPLIED_GOLDEN_KEY_TO_FOUNTAIN__JUST_FOR_FUN",
+  "colors": "Y.C.C.",
+  "icon": "ItemIconType.GOLDEN_KEY",
+  "sprite": [
+   "buicons00_0",
+   "buicons00_0"
+  ]
+ },
+ "84": {
+  "key": "I2_BURATINO_HAS_APPLIED_SHOVEL_ON_GARBAGE__JUST_FOR_FUN",
+  "colors": "R.w.c.",
+  "icon": "TileType.WANDER_FIELD_SIGN",
+  "sprite": [
+   "butiles00_200",
+   "butrans00_20"
+  ]
+ },
+ "85": {
+  "key": "I2_BURATINO_HAS_APPLIED_SHOVEL_ON_GARBAGE_HOLE__JUST_FOR_FUN",
+  "colors": ".RM.R.",
+  "icon": "TileType.SKULL_ON_BOTTOM",
+  "sprite": [
+   "butiles00_244",
+   "butiles00_244"
+  ]
+ },
+ "86": {
+  "key": "I2_BURATINO_HAS_APPLIED_ABC_PRIMIER_BOOK_IN_BAZILIO_STORE",
+  "colors": "BCc.wb",
+  "icon": "ItemIconType.SEASON_TICKET",
+  "sprite": [
+   "buicons00_12",
+   "butrans00_10"
+  ]
+ },
+ "87": {
+  "key": "I2_BURATINO_HAS_APPLIED_COIN_IN_BAZILIO_STORE",
+  "colors": "y.YrY.",
+  "icon": "ItemIconType.DISK",
+  "sprite": [
+   "buicons00_23",
+   "buicons00_23"
+  ]
+ },
+ "88": {
+  "key": "I2_BURATINO_HAS_APPLIED_FLINT_BOTTLE_WITH_ELIXIR",
+  "colors": "obG.w.",
+  "icon": "ItemIconType.FLINT_BOTTLE_WITH_ELIXIR",
+  "sprite": [
+   "buicons00_31",
+   "buicons00_31"
+  ]
+ },
+ "89": {
+  "key": "I2_BURATINO_HAS_APPLIED_SHOVEL_AND_INSTRUCTION",
+  "colors": "CbM.M.",
+  "icon": "ItemIconType.FLINT_INSTRUCTION",
+  "sprite": [
+   "buicons00_19",
+   "buicons00_19"
+  ]
+ },
+ "90": {
+  "key": "I2_BURATINO_HAS_APPLIED_JIMMY_SET",
+  "colors": "BCc.c.",
+  "icon": "TileType.WELL_TOP_OPENED_TREASURE",
+  "sprite": [
+   "butiles00_205",
+   "butiles00_205"
+  ]
+ },
+ "91": {
+  "key": "I2_BURATINO_HAS_APPLIED_HAMMER",
+  "colors": "Y.c.c.",
+  "icon": "TileType.BRICKS_BLUE_SHIELD_R",
+  "sprite": [
+   "butiles00_100",
+   "butiles00_100"
+  ]
+ },
+ "92": {
+  "key": "I2_BURATINO_HAS_APPLIED_GOLDEN_KEY_TO_LEFT_KEYHOLE",
+  "colors": "С.с.с.",
+  "icon": "ItemIconType.FLINT_INSTRUCTION",
+  "sprite": [
+   "buicons00_19",
+   "buicons00_19"
+  ]
+ },
+ "93": {
+  "key": "I2_BURATINO_HAS_APPLIED_OIL_TO_RIGHT_KEYHOLE",
+  "colors": "O.o.o.",
+  "icon": "ItemIconType.OIL_JAR",
+  "sprite": [
+   "buicons00_15",
+   "buicons00_15"
+  ]
+ },
+ "94": {
+  "key": "I2_BURATINO_HAS_APPLIED_GOLDEN_KEY_TO_RIGHT_KEYHOLE",
+  "colors": "C.c.c.",
+  "icon": "ItemIconType.FLINT_TESTAMENT",
+  "sprite": [
+   "buicons00_32",
+   "buicons00_32"
+  ]
+ },
+ "95": {
+  "key": "I2_BURATINO_HAS_APPLIED_DISK_ON_PIERROT_COMPUTER",
+  "colors": "y.YrY.",
+  "icon": "ItemIconType.DISK",
+  "sprite": [
+   "buicons00_23",
+   "buicons00_23"
+  ]
+ },
+ "96": {
+  "key": "I2_BURATINO_HAS_APPLIED_ZX_SPECTRUM_CASSETTE",
+  "colors": "YBcryb",
+  "icon": "TileType.TURTLE",
+  "sprite": [
+   "butiles00_43",
+   "butiles00_43"
+  ]
+ },
+ "97": {
+  "key": "I2_BURATINO_HAS_APPLIED_EMPTY_JAR",
+  "colors": ".YM.o.",
+  "icon": "ItemIconType.OIL_JAR",
+  "sprite": [
+   "buicons00_15",
+   "buicons00_15"
+  ]
+ },
+ "98": {
+  "key": "I2_BURATINO_HAS_APPLIED_COIN_TO_MALVINA",
+  "colors": "Yrc.c.",
+  "icon": "ItemIconType.COIN_1",
+  "sprite": [
+   "buicons00_6",
+   "buicons00_6"
+  ]
+ },
+ "99": {
+  "key": "I2_BURATINO_HAS_APPLIED_HOLY_LOG_TO_GRILL_TOP",
+  "colors": "Y.W.c.",
+  "icon": "TileType.GRILL_LADDER_TOP_portal",
+  "sprite": [
+   "butiles00_163",
+   "butiles00_163"
+  ]
+ },
+ "100": {
+  "key": "I2_BURATINO_HAS_APPLIED_COIN_TO_COOK__JUST_FOR_FUN",
+  "colors": "R.R.R.",
+  "icon": "TileType.GRILL_TOP",
+  "sprite": [
+   "butiles00_34",
+   "butiles00_34"
+  ]
+ },
+ "101": {
+  "key": "I2_BURATINO_HAS_APPLIED_SEASON_TICKET_ON_TURTLE",
+  "colors": "Woo.Cb",
+  "icon": "ItemIconType.SEASON_TICKET",
+  "sprite": [
+   "buicons00_12",
+   "butrans00_10"
+  ]
+ },
+ "102": {
+  "key": "I2_MESSAGE_NO_TICKETS__JUST_FOR_FUN",
+  "colors": "Yry.yb",
+  "icon": "TileType.PANEL_YELLOW_TICKET_WINDOW",
+  "sprite": [
+   "butiles00_14",
+   "butiles00_14"
+  ]
+ },
+ "103": {
+  "key": "I2_MESSAGE_DOOR_IS_LOCKED__JUST_FOR_FUN",
+  "colors": "bOw.W.",
+  "icon": "TileType.COURT_CROWN_TOP",
+  "sprite": [
+   "butiles00_219",
+   "butiles00_219"
+  ]
+ },
+ "104": {
+  "key": "I2_MESSAGE_WRONG_COMPUTER_FOR_ZX_CASSETTE__JUST_FOR_FUN",
+  "colors": "bMw.W.",
+  "icon": "ItemIconType.CASSETTE",
+  "sprite": [
+   "buicons00_29",
+   "buicons00_29"
+  ]
+ },
+ "105": {
+  "key": "I2_MESSAGE_WRONG_COMPUTER_FOR_DISK__JUST_FOR_FUN",
+  "colors": "RYw.W.",
+  "icon": "ItemIconType.DISK",
+  "sprite": [
+   "buicons00_23",
+   "buicons00_23"
+  ]
+ },
+ "106": {
+  "key": "I2_MESSAGE_CAN_NOT_APPLY_GOLDEN_KEY_TO_RUSTY_KEYHOLE",
+  "colors": "RWc.c.",
+  "icon": "TileType.BRICKS_BLUE_RUSTY_KEYHOLE_R",
+  "sprite": [
+   "butiles00_101",
+   "butiles00_101"
+  ]
+ },
+ "107": {
+  "key": "I2_MESSAGE_DO_NOT_APPLY_GOLDEN_KEY_TO_BAZILIO",
+  "colors": "WgG.Cb",
+  "icon": "TileType.BAZILIO",
+  "sprite": [
+   "butiles00_167",
+   "butiles00_167"
+  ]
+ },
+ "108": {
+  "key": "I2_INTRODUCE_SCHOOL",
+  "colors": "c.CbMb",
+  "icon": "TileType.BRICKS_BLUE_SCHOOL_SIGN",
+  "sprite": [
+   "butiles00_88",
+   "butrans00_24"
+  ]
+ },
+ "109": {
+  "key": "I2_INTRODUCE_GUARD",
+  "colors": ".RG.w.",
+  "icon": "TileType.FOOL_LAND_POINTER_SIGN_1",
+  "sprite": [
+   "butiles00_199",
+   "butrans00_21"
+  ]
+ },
+ "110": {
+  "key": "I2_INTRODUCE_SLIPPING_TURTLE",
+  "colors": ".WG.y.",
+  "icon": "TileType.TURTLE_SLEEP",
+  "sprite": [
+   "butiles00_171",
+   "butiles00_171"
+  ]
+ },
+ "111": {
+  "key": "I2_INTRODUCE_TURTLE_AFTER_WAKEUP",
+  "colors": ".GR.M.",
+  "icon": "TileType.TURTLE",
+  "sprite": [
+   "butiles00_43",
+   "butiles00_43"
+  ]
+ },
+ "112": {
+  "key": "I2_INTRODUCE_JUDGE",
+  "colors": "RWW.W.",
+  "icon": "TileType.JUDGE_TOP",
+  "sprite": [
+   "butiles00_184",
+   "butiles00_184"
+  ]
+ },
+ "113": {
+  "key": "I2_INTRODUCE_CRICKET",
+  "colors": "G.g.y.",
+  "icon": "TileType.CRICKET",
+  "sprite": [
+   "butiles00_77",
+   "butiles00_77"
+  ]
+ },
+ "114": {
+  "key": "I2_INTRODUCE_BAZILIO",
+  "colors": "w.Y.C.",
+  "icon": "TileType.BAZILIO",
+  "sprite": [
+   "butiles00_167",
+   "butiles00_167"
+  ]
+ },
+ "115": {
+  "key": "I2_INTRODUCE_PIERROT_IN_PRISON",
+  "colors": ".YR.c.",
+  "icon": "TileType.PIERROT_TOP",
+  "sprite": [
+   "butiles00_190",
+   "butiles00_190"
+  ]
+ },
+ "116": {
+  "key": "I2_INTRODUCE_MALVINA",
+  "colors": "C.G.W.",
+  "icon": "TileType.PIERROT_IN_PRISON_TOP",
+  "sprite": [
+   "butiles00_191",
+   "butiles00_191"
+  ]
+ },
+ "117": {
+  "key": "I2_INTRODUCE_WHITE_FOUNTAIN",
+  "colors": "Wbcbwb",
+  "icon": "TileType.FOUNTAIN_WHITE",
+  "sprite": [
+   "butiles00_66",
+   "butiles00_66"
+  ]
+ },
+ "118": {
+  "key": "I2_INTRODUCE_RED_FOUNTAIN",
+  "colors": "rWR.R.",
+  "icon": "TileType.FOUNTAIN_RED",
+  "sprite": [
+   "butiles00_202",
+   "butiles00_202"
+  ]
+ },
+ "119": {
+  "key": "I2_INTRODUCE_HOLY_FOUNTAIN",
+  "colors": "MWY.Y.",
+  "icon": "TileType.FOUNTAIN_HOLY_PIRAMID",
+  "sprite": [
+   "butiles00_92",
+   "butiles00_92"
+  ]
+ },
+ "120": {
+  "key": "I2_INTRODUCE_SHIELD_AND_SWARDS",
+  "colors": ".WR.R.",
+  "icon": "TileType.BRICKS_BLUE_SHIELD_L",
+  "sprite": [
+   "butiles00_96",
+   "butiles00_96"
+  ]
+ },
+ "121": {
+  "key": "I2_INTRODUCE_MASHROOM_PINK",
+  "colors": "M.c.c.",
+  "icon": "TileType.MASHROOM_PINK",
+  "sprite": [
+   "butiles00_251",
+   "butiles00_251"
+  ]
+ },
+ "122": {
+  "key": "I2_INTRODUCE_MASHROOM_RED",
+  "colors": "R.c.c.",
+  "icon": "TileType.MASHROOM_RED",
+  "sprite": [
+   "butiles00_212",
+   "butiles00_212"
+  ]
+ },
+ "123": {
+  "key": "I2_INTRODUCE_GHOST",
+  "colors": "Y.Y.Y.",
+  "icon": "TileType.PINE_BOTTOM",
+  "sprite": [
+   "butiles00_50",
+   "butiles00_50"
+  ]
+ },
+ "124": {
+  "key": "I2_INTRODUCE_COOK",
+  "colors": "Y.С.W.",
+  "icon": "TileType.COOK_TOP",
+  "sprite": [
+   "butiles00_56",
+   "butiles00_56"
+  ]
+ },
+ "125": {
+  "key": "I2_INTRODUCE_REPAIR_SIGN",
+  "colors": "gWY.G.",
+  "icon": "TileType.STOP_SIGN",
+  "sprite": [
+   "butiles00_48",
+   "butrans00_13"
+  ]
+ },
+ "126": {
+  "key": "I2_JUDGE_DIALOG_PART1",
+  "colors": "WrG.",
+  "icon": ""
+ },
+ "127": {
+  "key": "I2_JUDGE_DIALOG_PART2",
+  "colors": "WrM.",
+  "icon": ""
+ },
+ "128": {
+  "key": "I2_CRICKET_DIALOG_BEGIN",
+  "colors": "G.y.",
+  "icon": ""
+ },
+ "129": {
+  "key": "I2_CRICKET_DIALOG_PART1",
+  "colors": "G.y.",
+  "icon": ""
+ },
+ "130": {
+  "key": "I2_CRICKET_DIALOG_PART2",
+  "colors": "G.y.y.",
+  "icon": "TileType.CRICKET",
+  "sprite": [
+   "butiles00_77",
+   "butiles00_77"
+  ]
+ },
+ "131": {
+  "key": "I2_CRICKET_DIALOG_END",
+  "colors": "G.y.o.",
+  "icon": "ItemIconType.HAMMER",
+  "sprite": [
+   "buicons00_17",
+   "buicons00_17"
+  ]
+ },
+ "132": {
+  "key": "I2_CRICKET_ADVISES_TO_FIND_HIDDEN_BUTTON",
+  "colors": ".GO.O.",
+  "icon": "TileType.CRICKET",
+  "sprite": [
+   "butiles00_77",
+   "butiles00_77"
+  ]
+ },
+ "133": {
+  "key": "I2_JUDGE_DIALOG_ABOUT_WRONG_ITEM",
+  "colors": ".ww.c.",
+  "icon": "TileType.PIERROT_IN_PRISON_TOP",
+  "sprite": [
+   "butiles00_191",
+   "butiles00_191"
+  ]
+ },
+ "134": {
+  "key": "I2_JUDGE_DIALOG_BEFORE_NEW_YEAR_1",
+  "colors": "W.g.g.",
+  "icon": "TileType.PINE_TOP_1",
+  "sprite": [
+   "butiles00_177",
+   "butiles00_177"
+  ]
+ },
+ "135": {
+  "key": "I2_JUDGE_DIALOG_BEFORE_NEW_YEAR_2",
+  "colors": "W.y.g.",
+  "icon": "ItemIconType.COIN_1000",
+  "sprite": [
+   "buicons00_16",
+   "butrans00_7"
+  ]
+ },
+ "136": {
+  "key": "I2_BAD_END_KARABAS_STOLE_FLINT_INSTRUCTION",
+  "colors": ".MC.W.",
+  "icon": "ItemIconType.FLINT_INSTRUCTION",
+  "sprite": [
+   "buicons00_19",
+   "buicons00_19"
+  ]
+ },
+ "137": {
+  "key": "I2_BAD_END_KARABAS_STOLE_COIN_1000_1",
+  "colors": ".MR.C.",
+  "icon": "HeroSpriteType.KAR_HEAD",
+  "sprite": [
+   "buheros00_11",
+   "buheros00_11"
+  ]
+ },
+ "138": {
+  "key": "I2_BAD_END_KARABAS_STOLE_COIN_1000_2",
+  "colors": ".MR.Y.",
+  "icon": "ItemIconType.COIN_1000",
+  "sprite": [
+   "buicons00_16",
+   "butrans00_7"
+  ]
+ },
+ "139": {
+  "key": "I2_INTERSECTION_WITH_POLICE__THEATER_IS_CLOSED",
+  "colors": "RWYbWb",
+  "icon": "HeroSpriteType.POL_MOVE_L0",
+  "sprite": [
+   "buheros00_14",
+   "buheros00_14"
+  ]
+ },
+ "140": {
+  "key": "I2_INTERSECTION_WITH_POLICE__LETTER_FROM_JUDGE",
+  "colors": "BWC.M.",
+  "icon": "HeroSpriteType.POL_MOVE_R0",
+  "sprite": [
+   "buheros00_16",
+   "buheros00_16"
+  ]
+ },
+ "141": {
+  "key": "I2_INTERSECTION_WITH_FOX_WITHOUT_COIN1000",
+  "colors": "oWR.R.",
+  "icon": "TileType.PIERROT_IN_PRISON_TOP",
+  "sprite": [
+   "butiles00_191",
+   "butiles00_191"
+  ]
+ },
+ "142": {
+  "key": "I2_INTERSECTION_WITH_FOX_WITH_COIN1000",
+  "colors": ".OY.Y.",
+  "icon": "ItemIconType.COIN_1000",
+  "sprite": [
+   "buicons00_16",
+   "butrans00_7"
+  ]
+ },
+ "143": {
+  "key": "I2_INTERSECTION_WITH_POLICE__GOOD_FINAL",
+  "colors": ".Yr.g.",
+  "icon": "ItemIconType.APPROVED_JUDGE_ORDER",
+  "sprite": [
+   "buicons00_28",
+   "buicons00_28"
+  ]
+ },
+ "144": {
+  "key": "I2_INTERSECTION_WITH_SPIDER",
+  "colors": ".RWRC.",
+  "icon": "HeroSpriteType.SPIDER",
+  "sprite": [
+   "buheros00_21",
+   "buheros00_21"
+  ]
+ },
+ "145": {
+  "key": "I2_INTERSECTION_WITH_SKELETON",
+  "colors": ".RWRW.",
+  "icon": "HeroSpriteType.SKELETON",
+  "sprite": [
+   "buheros00_27",
+   "buheros00_27"
+  ]
+ },
+ "146": {
+  "key": "I2_INTERSECTION_WITH_SKULL",
+  "colors": ".RYRY.",
+  "icon": "HeroSpriteType.SKU_MOVE_L1",
+  "sprite": [
+   "buheros00_19",
+   "buheros00_19"
+  ]
+ },
+ "147": {
+  "key": "I2_INTERSECTION_WITH_SPIKES",
+  "colors": ".RWRY.",
+  "icon": "HeroSpriteType.SPIKES",
+  "sprite": [
+   "buheros00_20",
+   "buheros00_20"
+  ]
+ },
+ "148": {
+  "key": "I2_INTERSECTION_WITH_LUMBERJACK",
+  "colors": ".OOrOr",
+  "icon": "HeroSpriteType.LUMBERJACK_HEAD_L1",
+  "sprite": [
+   "buheros00_25",
+   "buheros00_25"
+  ]
+ },
+ "149": {
+  "key": "I2_GHOST_SAVES_BURATINO_VAR1",
+  "colors": "Y.G.G.",
+  "icon": "HeroSpriteType.GHOST_HEAD",
+  "sprite": [
+   "buheros00_29",
+   "buheros00_29"
+  ]
+ },
+ "150": {
+  "key": "I2_GHOST_SAVES_BURATINO_VAR2",
+  "colors": "Y.M.M.",
+  "icon": "HeroSpriteType.GHOST_HEAD",
+  "sprite": [
+   "buheros00_29",
+   "buheros00_29"
+  ]
+ },
+ "151": {
+  "key": "I2_GHOST_SAVES_BURATINO_VAR3",
+  "colors": "Y.C.W.",
+  "icon": "HeroSpriteType.BUR_MENU_ICON",
+  "sprite": [
+   "buheros00_28",
+   "buheros00_28"
+  ]
+ },
+ "152": {
+  "key": "I2_MASTER_SAVES_BURATINO_VAR1",
+  "colors": "c.M.M.",
+  "icon": "TileType.FLOOR_YELLOW_LOG",
+  "sprite": [
+   "butiles00_28",
+   "butiles00_28"
+  ]
+ },
+ "153": {
+  "key": "I2_MASTER_SAVES_BURATINO_VAR2",
+  "colors": "c.R.R.",
+  "icon": "HeroSpriteType.LUMBERJACK_HEAD_L0",
+  "sprite": [
+   "buheros00_24",
+   "buheros00_24"
+  ]
+ },
+ "154": {
+  "key": "I2_GOOD_END_CONGRATULATIONS",
+  "colors": ".GY.",
+  "icon": ""
+ },
+ "155": {
+  "key": "I2_BURATINO_HAS_RECEIVED_EASTER_EGG",
+  "colors": "O.o.o.",
+  "icon": "ItemIconType.CASSETTE_1_RESERVED",
+  "sprite": [
+   "buicons00_30",
+   "buicons00_30"
+  ]
+ },
+ "156": {
+  "key": "I2_BURATINO_HAS_APPLIED_EASTER_EGG",
+  "colors": "O.W.Y.",
+  "icon": "ItemIconType.CASSETTE_1_RESERVED",
+  "sprite": [
+   "buicons00_30",
+   "buicons00_30"
+  ]
+ }
+}
