@@ -248,4 +248,4 @@ Z80 снежинки не считает. Снегопад на весь пер�
 - [songscription.ai](https://www.songscription.ai/) — MIDI по записям музыки оригинала, основа аранжировок для AY.
 - ИИ-помощники: Claude Code (Anthropic), Codex (OpenAI), Antigravity (Google).
 
-Музыка оригинала — xDeviruchi.
+Музыка оригинала — восемь треков композитора [xDeviruchi](https://xdeviruchi.itch.io/) из его бесплатного набора чиптюн-музыки [8-Bit Fantasy & Adventure Music Pack](https://xdeviruchi.itch.io/8-bit-fantasy-adventure-music-pack).
