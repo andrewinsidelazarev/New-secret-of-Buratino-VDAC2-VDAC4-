@@ -2,7 +2,7 @@
 
 ![Заставка: TurboSound FM и General Sound найдены](docs/title.png)
 
-Запускаемый образ находится в `Build/Buratino_VDAC2_4.spg`. Это нативный порт на Z80 игры Copper Feet «Новая тайна Буратино» (The New Secret of Pinocchio) по материалам Android 1.0.2 R8 из переданного архива. Оригинал: https://copperfeetgames.itch.io/the-new-secret-of-pinocchio. В игре используются обе карты BU2, исходные атласы, диалоги на русском и английском языках и кривые анимации. Архив остаётся без изменений. Ресурсы разложены по типам в `assets`.
+Запускаемый образ находится в `Build/Buratino_VDAC2_4.spg`. Это нативный порт на Z80 игры Copper Feet «Новая тайна Буратино» (The New Secret of Pinocchio) по материалам Android 1.0.2 R8 из переданного архива. Оригинал: https://copperfeetgames.itch.io/the-new-secret-of-pinocchio. В игре используются обе карты BU2, исходные атласы, диалоги на русском и английском языках и ключевые кадры анимаций Unity (по ним рассчитан шаг героя). Архив остаётся без изменений. Ресурсы разложены по типам в `assets`.
 
 ## Запуск
 
