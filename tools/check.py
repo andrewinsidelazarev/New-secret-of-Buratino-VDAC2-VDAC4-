@@ -86,6 +86,16 @@ class Machine:
         self.one_ay=one_ay
         self.ym=[]
         self.fm=False
+        # Занятость YM2203 (такт 3,5 МГц — 4 такта Z80 на 14 МГц): после
+        # значения FM-регистра #21..#9E чип занят 83 своих такта, #A0..#B6 —
+        # 47, и всё это время статус (#FFFD при выборе #F8/#F9) даёт бит 7;
+        # номер регистра FM чип принимает 17 тактов. Запись в занятый чип
+        # на настоящем YM2203 пропадает: такие записи (и значение раньше
+        # 17 тактов после номера) копятся в ymErr, until их не пропускает.
+        self.clock=0                    # такты Z80 с начала работы
+        self.ymBusy=[0,0]               # до какого такта занят чип 0 и 1
+        self.ymAddr=[-10**9]*2          # когда записан номер регистра
+        self.ymErr=[]
         self.cpu=c=z80.Z80Machine()
         self.m=c.memory
         self.banks=blocks()
@@ -133,9 +143,9 @@ class Machine:
         if self.gs and port==0xbb:return 0x7e
         if self.gs and port==0xb3:return self.gs.out
         if port==0xfffd:
-            # A YM2203 selected for FM returns its status (not busy), an AY
-            # the selected register.
-            if self.fm:return 0
+            # A YM2203 selected for FM returns its status (bit 7: busy), an
+            # AY the selected register.
+            if self.fm:return 0x80 if self.now()<self.ymBusy[self.chip] else 0
             return (self.ay if self.chip==0 else self.ay1).get(self.reg,255)
         return self.keys.get(port,255)
     def dma(self):
@@ -184,8 +194,19 @@ class Machine:
             elif value==0xfe:self.chip=1;self.fm=False
             elif value in (0xf8,0xf9) and self.tsfm:self.chip=value&1;self.fm=True
             elif value>=0xc0:self.reg=None     # no such register: an AY ignores it
-            else:self.reg=value
+            else:
+                self.reg=value
+                if self.tsfm:
+                    t=self.now()
+                    if t<self.ymBusy[self.chip]:self.ymErr.append(('номер в занятый чип',self.chip,value,self.ymBusy[self.chip]-t))
+                    self.ymAddr[self.chip]=t
         elif port==0xbffd:
+            if self.tsfm and self.reg is not None:
+                t=self.now()
+                if t<self.ymBusy[self.chip]:self.ymErr.append(('значение в занятый чип',self.chip,self.reg,self.ymBusy[self.chip]-t))
+                if self.reg>=0x20:
+                    if t-self.ymAddr[self.chip]<17*4:self.ymErr.append(('значение сразу за номером',self.chip,self.reg,t-self.ymAddr[self.chip]))
+                    self.ymBusy[self.chip]=t+(83 if self.reg<0xa0 else 47)*4
             if self.fm:self.ym.append((self.chip,self.reg,value))
             elif self.reg is not None:(self.ay if self.chip==0 else self.ay1)[self.reg]=value
         elif self.gs and port==0xbb:self.gs.command(value)
@@ -239,12 +260,19 @@ class Machine:
                 if not d.eof:return
                 self.cskip=-self.cz[2]%4
                 self.cz=None
+    def now(self):
+        # Такт Z80 сейчас (внутри run: из оставшихся до остановки тактов).
+        return self.clock+4_000_000-(self.cpu.ticks_to_stop&0xffffff)
     def until(self,addr):
         c=self.cpu
         c.set_breakpoint(addr)
         self.elapsed=0
         self.dls=0
         self.dmaT=0
+        # Между вызовами проверка не крутит процессор, а в игре между ними
+        # проходят кадры: YM2203 к началу вызова свободны.
+        self.ymBusy=[0,0]
+        self.ymAddr=[-10**9]*2
         # One run() ends after about 100 000 ticks whatever ticks_to_stop asks.
         # Startup with the General Sound upload takes 60 million.
         for i in range(2000):
@@ -252,12 +280,15 @@ class Machine:
             # Use only its reliable low 24 bits.
             c.ticks_to_stop=4_000_000
             c.run()
-            self.elapsed+=4_000_000-(c.ticks_to_stop&0xffffff)
+            used=4_000_000-(c.ticks_to_stop&0xffffff)
+            self.elapsed+=used
+            self.clock+=used
             if c.pc==addr:break
             if c.halted:c.on_handle_active_int()
         else:raise RuntimeError(('Z80 timeout',hex(c.pc),hex(addr)))
         c.clear_breakpoint(addr)
         self.elapsed+=self.dmaT     # время передач DMA (dma)
+        assert not self.ymErr,('запись в YM2203 пропала бы',len(self.ymErr),self.ymErr[:4])
     def val(self,name):return self.m[sym[name]]
     def set(self,name,value):self.m[sym[name]]=value
     def call(self,name):
