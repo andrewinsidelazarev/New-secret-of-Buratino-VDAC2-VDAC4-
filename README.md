@@ -8,9 +8,9 @@
 
 ## Разрешение автора на порт
 
-На вопрос «Можно портировать эту игру на ZX Evolution?» Copper Feet (канал copperfeetgames) ответил в комментариях на YouTube: **«Можно. Портируйте.»**
+На вопрос «Можно портировать эту игру на ZX Evolution?» Copper Feet (канал copperfeetgames) ответил в [комментариях под видео на YouTube](https://www.youtube.com/watch?v=DL96XclFezI&lc=UgzOQjlN6v9NCTwBwQF4AaABAg): **«Можно. Портируйте.»**
 
-![Комментарий на YouTube: вопрос «Можно портировать эту игру на ZX Evolution?» и ответ copperfeetgames «Можно. Портируйте.»](docs/copperfeet_permission.png)
+[![Комментарий на YouTube: вопрос «Можно портировать эту игру на ZX Evolution?» и ответ copperfeetgames «Можно. Портируйте.»](docs/copperfeet_permission.png)](https://www.youtube.com/watch?v=DL96XclFezI&lc=UgzOQjlN6v9NCTwBwQF4AaABAg)
 
 ---
 
