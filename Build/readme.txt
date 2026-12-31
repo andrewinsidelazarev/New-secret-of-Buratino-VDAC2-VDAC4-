@@ -1,4 +1,4 @@
-﻿НОВАЯ ТАЙНА БУРАТИНО
+﻿НОВАЯ ТАЙНА БУРАТИНО, версия 1.1
 Порт для ZX Evolution с конфигурацией TS-Conf и видеокартой на FT812
 (VDAC2 или VDAC4 в режиме Slot 1). Файл игры: Buratino_VDAC2_4.spg
 Оригинал игры (Copper Feet):
@@ -6,8 +6,28 @@ https://copperfeetgames.itch.io/the-new-secret-of-pinocchio
 Музыка - xDeviruchi, набор 8-Bit Fantasy & Adventure Music Pack:
 https://xdeviruchi.itch.io/8-bit-fantasy-adventure-music-pack
 
-Игра запускается из Wild Commander или любого загрузчика SPG.
-Внешние файлы ей не нужны.
+ЧТО В АРХИВЕ И КАК ЗАПУСТИТЬ
+
+  Buratino_VDAC2_4.spg   игра целиком: код, графика, музыка, тексты
+  readme.txt             это описание
+  LICENSE                лицензия (MIT)
+
+Распакуйте Buratino_VDAC2_4.spg в любую папку на карте SD и запустите его
+из Wild Commander или другого загрузчика SPG. Больше ничего скачивать
+не нужно. Старый файл игры замените новым: сохранений на карте нет.
+
+
+ЧТО НОВОГО В 1.1
+
+  - Исправлена графика, которая на некоторых платах иногда ломалась при
+    запуске: заставка сжималась в полоску, вместо сцены были голубое поле
+    и куски чужих картинок. Игра не задавала FT812 старшие биты длины
+    строки картинки, и чип брал те, что остались в нём раньше.
+  - TurboSound FM: перед записью в YM2203 игра ждёт, пока чип
+    освободится. Раньше на реальной плате часть записей терялась, и
+    тембры могли меняться от запуска к запуску.
+  - Финал: поздравление с Новым годом держится на экране не меньше
+    10 секунд игры с подарками.
 
 
 КЛАВИАТУРА
@@ -115,7 +135,7 @@ REN - сборка изображения, DL - его передача, ALL - �
 
 ------------------------------------------------------------------------
 
-BURATINO: NEW SECRET
+BURATINO: NEW SECRET, version 1.1
 A port for the ZX Evolution with the TS-Conf configuration and an FT812
 video card (VDAC2, or VDAC4 in Slot 1 mode). Game file: Buratino_VDAC2_4.spg
 Original game (Copper Feet):
@@ -123,7 +143,29 @@ https://copperfeetgames.itch.io/the-new-secret-of-pinocchio
 Music by xDeviruchi, 8-Bit Fantasy & Adventure Music Pack:
 https://xdeviruchi.itch.io/8-bit-fantasy-adventure-music-pack
 
-Start it from Wild Commander or any SPG loader. No other files needed.
+WHAT IS IN THE ARCHIVE AND HOW TO START
+
+  Buratino_VDAC2_4.spg   the whole game: code, graphics, music, texts
+  readme.txt             this file
+  LICENSE                the licence (MIT)
+
+Unpack Buratino_VDAC2_4.spg to any folder on the SD card and start it from
+Wild Commander or another SPG loader. Nothing else has to be downloaded.
+Replace the old game file with the new one: no saves are kept on the card.
+
+
+WHAT IS NEW IN 1.1
+
+  - Fixed graphics that were sometimes broken from the start on some
+    boards: the title squeezed into a strip, a cyan field and pieces of
+    other pictures instead of the scene. The game did not set the high
+    bits of the bitmap line length in the FT812, so the chip used the ones
+    left in it from before.
+  - TurboSound FM: the game waits until the YM2203 is ready before each
+    write. On a real board some writes used to be lost, and the timbres
+    could change from start to start.
+  - Finale: the New Year greeting stays on the screen for at least
+    10 seconds of the gift game.
 
 
 KEYBOARD (PS/2 and the Spectrum keyboard)
