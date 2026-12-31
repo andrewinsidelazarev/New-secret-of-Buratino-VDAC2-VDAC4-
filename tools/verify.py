@@ -39,7 +39,15 @@ class Budget:
                 delta[start]+=clocks
                 delta[stop]-=clocks
                 parts.append((start,stop,clocks,addr))
-        wh=hh=cell=bx=dy=tx=ty=addr=0
+        cell=bx=dy=tx=ty=0
+        # Параметры картинки (BITMAP_SOURCE, _LAYOUT, _LAYOUT_H, _SIZE,
+        # _SIZE_H) FT812 хранит между списками, новый список их не
+        # сбрасывает: каждый обязан задать их сам до первой картинки. None —
+        # «ещё не задано»: с ним расчёт ниже упадёт, а не примет молча 0,
+        # как раньше. Из-за такого молчаливого нуля проверка и не замечала,
+        # что игра не задаёт BITMAP_LAYOUT_H (src/render.asm, «Что FT812
+        # помнит между списками»).
+        wh=hh=addr=layout_h=None
         sx=sy=256                       # BITMAP_TRANSFORM_A, _E после сброса
         trx=try_=0                     # VERTEX_TRANSLATE_X/Y, 1/16 точки
         for word in words:
@@ -52,6 +60,7 @@ class Budget:
                 w=wh*512+((word>>9)&511)
                 h=hh*512+(word&511)
             elif op==0x01:addr=word&0x3fffff
+            elif op==0x28:layout_h=word&15
             elif op==0x06:cell=word&127
             elif op==0x07:
                 assert word>>19&31 in (14,15)
@@ -82,6 +91,7 @@ class Budget:
                     y=(word>>12)&511
                     cell=word&127
                 assert trx%16==0 and try_%16==0
+                assert layout_h==0,'BITMAP_LAYOUT_H не задан в списке'
                 y+=try_//16
                 assert addr+(cell+1)*stride*rows<=sym['VideoPages']*16384
                 assert not filtered

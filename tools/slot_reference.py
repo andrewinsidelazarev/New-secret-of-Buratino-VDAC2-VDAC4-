@@ -108,6 +108,7 @@ def raster(data,ram,slot=True):
             rgb=pixels[:,:,:3]*tint//255
             dst=target[top:bottom,left:right]
             dst[:]=rgb*alpha//255+dst*(255-alpha)//255
+        elif op==0x28:assert word&15==0      # BITMAP_LAYOUT_H: шаг и высота меньше 1024 и 512
         else:assert op in (2,0x26,0x27,0x1f),hex(word)
     return target
 

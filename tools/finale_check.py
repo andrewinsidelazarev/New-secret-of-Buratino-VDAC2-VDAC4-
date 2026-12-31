@@ -21,7 +21,7 @@ from verify import Budget
 
 CLOCKS = 14_000_000 * 1344 * 806 // 64_000_000     # тактов Z80 на кадр экрана
 FIN = sym['FinCodePage']
-START = 20                                          # StartDL: 5 слов
+START = 24                                          # StartDL: 6 слов
 
 
 def peek(m, name, n=1):
